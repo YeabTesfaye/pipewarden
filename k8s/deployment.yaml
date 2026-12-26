@@ -29,21 +29,16 @@ spec:
           ports:
             - containerPort: 8000
           securityContext:
-            allowPrivilegeEscalation: false
-            privileged: false
+            # PLANTED: trivy-config (privileged container)
+            allowPrivilegeEscalation: true
+            privileged: true
             readOnlyRootFilesystem: true
             runAsNonRoot: true
             runAsUser: 10001
             runAsGroup: 10001
             capabilities:
               drop: ["ALL"]
-          resources:
-            requests:
-              cpu: 100m
-              memory: 128Mi
-            limits:
-              cpu: 500m
-              memory: 256Mi
+          # PLANTED: trivy-config (no resource requests or limits)
           readinessProbe:
             httpGet:
               path: /health
