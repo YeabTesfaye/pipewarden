@@ -1,0 +1,44 @@
+# Local Semgrep rules. The free registry rulesets did not report these two
+# patterns in a FastAPI app, and both are serious enough to block a merge.
+# They are deliberately simple: a few clear rules with few false positives.
+rules:
+  - id: sql-built-from-string
+    languages: [python]
+    severity: ERROR
+    message: >-
+      SQL is built by formatting a string. Use a parameterized query:
+      execute("... WHERE name = ?", (name,)).
+    metadata:
+      cwe: "CWE-89: SQL Injection"
+      owasp: "A03:2021 - Injection"
+    patterns:
+      - pattern-either:
+          - pattern: $DB.$EXEC(f"...{$X}...", ...)
+          - pattern: $DB.$EXEC("..." % $X, ...)
+          - pattern: $DB.$EXEC("...".format(...), ...)
+          - pattern: $DB.$EXEC("..." + $X, ...)
+          - pattern: |
+              $QUERY = f"...{$X}..."
+              ...
+              $DB.$EXEC($QUERY, ...)
+      - metavariable-regex:
+          metavariable: $EXEC
+          regex: ^(execute|executemany|executescript)$
+
+  - id: unsafe-eval-or-deserialization
+    languages: [python]
+    severity: ERROR
+    message: >-
+      eval, exec and pickle run code. Never pass data from a request to them.
+      Parse the value with int(), json.loads() or a Pydantic model instead.
+    metadata:
+      cwe: "CWE-95: Eval Injection"
+      owasp: "A03:2021 - Injection"
+    patterns:
+      - pattern-either:
+          - pattern: eval($X, ...)
+          - pattern: exec($X, ...)
+          - pattern: pickle.loads($X, ...)
+          - pattern: pickle.load($X, ...)
+      - pattern-not: eval("...", ...)
+      - pattern-not: exec("...", ...)
