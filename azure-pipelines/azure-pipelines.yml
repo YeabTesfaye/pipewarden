@@ -1,0 +1,56 @@
+# Example pipeline that uses security-template.yml.
+# Not run on Azure DevOps: see the note in the template.
+trigger:
+  branches:
+    include: [main]
+
+# For repositories on GitHub. For Azure Repos, add this pipeline as a
+# "build validation" branch policy instead.
+pr:
+  branches:
+    include: [main]
+
+schedules:
+  - cron: "17 5 * * 1"
+    displayName: Weekly scan
+    branches:
+      include: [main]
+    always: true
+
+# To use the template from another repository, uncomment this, then use
+# "- template: azure-pipelines/security-template.yml@toolkit" below and set
+# toolkitRepository: toolkit. Pin "ref" to a tag or commit.
+#
+# resources:
+#   repositories:
+#     - repository: toolkit
+#       type: git
+#       name: YourProject/secure-pipeline-template
+#       ref: refs/tags/v1.0.0
+
+stages:
+  - stage: quality
+    displayName: Lint and test the gate
+    jobs:
+      - job: test
+        timeoutInMinutes: 10
+        pool:
+          vmImage: ubuntu-24.04
+        steps:
+          - checkout: self
+            persistCredentials: "false"
+          - task: UsePythonVersion@0
+            inputs:
+              versionSpec: "3.12"
+          - bash: make lint
+          - bash: make test PYTEST_ARGS="--junitxml=$(Agent.TempDirectory)/pytest.xml"
+          - task: PublishTestResults@2
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: JUnit
+              testResultsFiles: $(Agent.TempDirectory)/pytest.xml
+              testRunTitle: Gate unit tests
+
+  - template: security-template.yml
+    parameters:
+      toolkitRepository: self

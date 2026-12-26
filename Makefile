@@ -18,7 +18,7 @@ $(VENV)/.installed: requirements-dev.txt
 	touch $@
 
 test: $(VENV)/.installed
-	$(BIN)/python -m pytest -q
+	$(BIN)/python -m pytest -q $(PYTEST_ARGS)
 
 lint: $(VENV)/.installed
 	$(BIN)/python -m ruff check .

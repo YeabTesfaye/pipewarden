@@ -1,0 +1,288 @@
+# Azure DevOps version of .github/workflows/security.yml, as a stage template.
+# It runs the same scripts/scan.sh and scripts/gate.py.
+#
+# NOTE: this template was checked for YAML and schema validity only. It has not
+# been run on Azure DevOps.
+parameters:
+  - name: toolkitRepository # "self", or the alias of a repository resource with this template
+    type: string
+    default: self
+  - name: appPath
+    type: string
+    default: app
+  - name: imageName
+    type: string
+    default: sample-app
+  - name: appPort
+    type: number
+    default: 8000
+  - name: healthPath
+    type: string
+    default: /health
+  - name: openapiPath
+    type: string
+    default: /openapi.json
+  - name: stages # comma separated, no spaces
+    type: string
+    default: secrets,sast,sca,iac,container,dast
+  - name: semgrepConfigs
+    type: string
+    default: p/python p/owasp-top-ten p/secrets
+  - name: policyPath
+    type: string
+    default: policy
+  - name: reportOnly
+    type: boolean
+    default: false
+  - name: vmImage
+    type: string
+    default: ubuntu-24.04
+
+stages:
+  - stage: security
+    displayName: Security
+    variables:
+      targetDir: $(Pipeline.Workspace)/s/target
+      ${{ if eq(parameters.toolkitRepository, 'self') }}:
+        toolkitDir: $(Pipeline.Workspace)/s/target
+      ${{ else }}:
+        toolkitDir: $(Pipeline.Workspace)/s/toolkit
+      reportDir: $(Agent.TempDirectory)/reports
+    jobs:
+      - ${{ if contains(format(',{0},', parameters.stages), ',secrets,') }}:
+        - job: secrets
+          displayName: Secrets (gitleaks)
+          timeoutInMinutes: 10
+          pool:
+            vmImage: ${{ parameters.vmImage }}
+          steps:
+            - checkout: self
+              path: s/target
+              fetchDepth: "0" # secrets scanning needs the full history
+              persistCredentials: "false"
+            - ${{ if ne(parameters.toolkitRepository, 'self') }}:
+              - checkout: ${{ parameters.toolkitRepository }}
+                path: s/toolkit
+                persistCredentials: "false"
+            - bash: bash "$(toolkitDir)/scripts/scan.sh" secrets
+              displayName: Scan
+              env:
+                TARGET_DIR: $(targetDir)
+                REPORT_DIR: $(reportDir)
+            - publish: $(reportDir)
+              artifact: reports_secrets
+              displayName: Publish reports
+              condition: succeededOrFailed()
+      - ${{ if contains(format(',{0},', parameters.stages), ',sast,') }}:
+        - job: sast
+          displayName: SAST (semgrep)
+          timeoutInMinutes: 15
+          pool:
+            vmImage: ${{ parameters.vmImage }}
+          steps:
+            - checkout: self
+              path: s/target
+              persistCredentials: "false"
+            - ${{ if ne(parameters.toolkitRepository, 'self') }}:
+              - checkout: ${{ parameters.toolkitRepository }}
+                path: s/toolkit
+                persistCredentials: "false"
+            - bash: bash "$(toolkitDir)/scripts/scan.sh" sast
+              displayName: Scan
+              env:
+                TARGET_DIR: $(targetDir)
+                REPORT_DIR: $(reportDir)
+                SEMGREP_CONFIGS: ${{ parameters.semgrepConfigs }}
+            - publish: $(reportDir)
+              artifact: reports_sast
+              displayName: Publish reports
+              condition: succeededOrFailed()
+      - ${{ if contains(format(',{0},', parameters.stages), ',sca,') }}:
+        - job: sca
+          displayName: Dependencies (trivy fs)
+          timeoutInMinutes: 10
+          pool:
+            vmImage: ${{ parameters.vmImage }}
+          steps:
+            - checkout: self
+              path: s/target
+              persistCredentials: "false"
+            - ${{ if ne(parameters.toolkitRepository, 'self') }}:
+              - checkout: ${{ parameters.toolkitRepository }}
+                path: s/toolkit
+                persistCredentials: "false"
+            - bash: bash "$(toolkitDir)/scripts/scan.sh" sca
+              displayName: Scan
+              env:
+                TARGET_DIR: $(targetDir)
+                REPORT_DIR: $(reportDir)
+            - publish: $(reportDir)
+              artifact: reports_sca
+              displayName: Publish reports
+              condition: succeededOrFailed()
+      - ${{ if contains(format(',{0},', parameters.stages), ',iac,') }}:
+        - job: iac
+          displayName: IaC and config (trivy config)
+          timeoutInMinutes: 10
+          pool:
+            vmImage: ${{ parameters.vmImage }}
+          steps:
+            - checkout: self
+              path: s/target
+              persistCredentials: "false"
+            - ${{ if ne(parameters.toolkitRepository, 'self') }}:
+              - checkout: ${{ parameters.toolkitRepository }}
+                path: s/toolkit
+                persistCredentials: "false"
+            - bash: bash "$(toolkitDir)/scripts/scan.sh" iac
+              displayName: Scan
+              env:
+                TARGET_DIR: $(targetDir)
+                REPORT_DIR: $(reportDir)
+            - publish: $(reportDir)
+              artifact: reports_iac
+              displayName: Publish reports
+              condition: succeededOrFailed()
+      - ${{ if contains(format(',{0},', parameters.stages), ',container,') }}:
+        - job: container
+          displayName: Container image and SBOM (trivy image)
+          timeoutInMinutes: 20
+          pool:
+            vmImage: ${{ parameters.vmImage }}
+          steps:
+            - checkout: self
+              path: s/target
+              persistCredentials: "false"
+            - ${{ if ne(parameters.toolkitRepository, 'self') }}:
+              - checkout: ${{ parameters.toolkitRepository }}
+                path: s/toolkit
+                persistCredentials: "false"
+            - bash: bash "$(toolkitDir)/scripts/scan.sh" container
+              displayName: Scan
+              env:
+                TARGET_DIR: $(targetDir)
+                REPORT_DIR: $(reportDir)
+                APP_PATH: ${{ parameters.appPath }}
+                IMAGE_NAME: ${{ parameters.imageName }}
+            - publish: $(reportDir)
+              artifact: reports_container
+              displayName: Publish reports
+              condition: succeededOrFailed()
+      - ${{ if contains(format(',{0},', parameters.stages), ',dast,') }}:
+        - job: dast
+          displayName: DAST (OWASP ZAP)
+          timeoutInMinutes: 30
+          pool:
+            vmImage: ${{ parameters.vmImage }}
+          steps:
+            - checkout: self
+              path: s/target
+              persistCredentials: "false"
+            - ${{ if ne(parameters.toolkitRepository, 'self') }}:
+              - checkout: ${{ parameters.toolkitRepository }}
+                path: s/toolkit
+                persistCredentials: "false"
+            - bash: bash "$(toolkitDir)/scripts/scan.sh" dast
+              displayName: Scan
+              env:
+                TARGET_DIR: $(targetDir)
+                REPORT_DIR: $(reportDir)
+                APP_PATH: ${{ parameters.appPath }}
+                IMAGE_NAME: ${{ parameters.imageName }}
+                APP_PORT: ${{ parameters.appPort }}
+                HEALTH_PATH: ${{ parameters.healthPath }}
+                OPENAPI_PATH: ${{ parameters.openapiPath }}
+                POLICY_PATH: ${{ parameters.policyPath }}
+            - publish: $(reportDir)
+              artifact: reports_dast
+              displayName: Publish reports
+              condition: succeededOrFailed()
+      - job: gate
+        displayName: Security gate
+        dependsOn: ${{ split(parameters.stages, ',') }}
+        # always(): the gate must also run, and fail, when a scanner job failed.
+        condition: always()
+        timeoutInMinutes: 10
+        pool:
+          vmImage: ${{ parameters.vmImage }}
+        variables:
+          gateJob: "true"
+          ${{ if contains(format(',{0},', parameters.stages), ',secrets,') }}:
+            result_secrets: $[ dependencies.secrets.result ]
+          ${{ if contains(format(',{0},', parameters.stages), ',sast,') }}:
+            result_sast: $[ dependencies.sast.result ]
+          ${{ if contains(format(',{0},', parameters.stages), ',sca,') }}:
+            result_sca: $[ dependencies.sca.result ]
+          ${{ if contains(format(',{0},', parameters.stages), ',iac,') }}:
+            result_iac: $[ dependencies.iac.result ]
+          ${{ if contains(format(',{0},', parameters.stages), ',container,') }}:
+            result_container: $[ dependencies.container.result ]
+          ${{ if contains(format(',{0},', parameters.stages), ',dast,') }}:
+            result_dast: $[ dependencies.dast.result ]
+        steps:
+          - checkout: self
+            path: s/target
+            persistCredentials: "false"
+          - ${{ if ne(parameters.toolkitRepository, 'self') }}:
+            - checkout: ${{ parameters.toolkitRepository }}
+              path: s/toolkit
+              persistCredentials: "false"
+
+          - task: DownloadPipelineArtifact@2
+            displayName: Download all reports
+            continueOnError: true # a missing report makes the gate fail below
+            inputs:
+              buildType: current
+              itemPattern: reports_*/**
+              targetPath: $(Agent.TempDirectory)/artifacts
+          - bash: |
+              mkdir -p "$(reportDir)" "$(Agent.TempDirectory)/artifacts"
+              find "$(Agent.TempDirectory)/artifacts" -type f -exec cp {} "$(reportDir)/" \;
+            displayName: Collect reports in one folder
+          - bash: bash "$(toolkitDir)/scripts/scan.sh" gate
+            displayName: Apply the policy
+            env:
+              TARGET_DIR: $(targetDir)
+              REPORT_DIR: $(reportDir)
+              STAGES: ${{ parameters.stages }}
+              POLICY_PATH: ${{ parameters.policyPath }}
+              ${{ if eq(parameters.reportOnly, true) }}:
+                GATE_MODE: report-only
+          - bash: |
+              if [ -f "$(reportDir)/summary.md" ]; then
+                echo "##vso[task.uploadsummary]$(reportDir)/summary.md"
+              fi
+            displayName: Add the summary to the run page
+            condition: always()
+          - task: PublishTestResults@2
+            displayName: Show blocking findings as test results
+            condition: always()
+            inputs:
+              testResultsFormat: JUnit
+              testResultsFiles: $(reportDir)/gate-junit.xml
+              testRunTitle: Security gate
+          - publish: $(reportDir)
+            artifact: gate_result
+            displayName: Publish the gate result
+            condition: always()
+          - bash: |
+              if env | grep -E '^RESULT_[A-Z]+=(Failed|Canceled)$'; then
+                echo "A scanner job failed or was cancelled, so the result is not trustworthy."
+                exit 1
+              fi
+            displayName: Fail if a scanner job did not finish
+            condition: always()
+            env:
+              SCANNED_STAGES: ${{ parameters.stages }}
+              ${{ if contains(format(',{0},', parameters.stages), ',secrets,') }}:
+                RESULT_SECRETS: $(result_secrets)
+              ${{ if contains(format(',{0},', parameters.stages), ',sast,') }}:
+                RESULT_SAST: $(result_sast)
+              ${{ if contains(format(',{0},', parameters.stages), ',sca,') }}:
+                RESULT_SCA: $(result_sca)
+              ${{ if contains(format(',{0},', parameters.stages), ',iac,') }}:
+                RESULT_IAC: $(result_iac)
+              ${{ if contains(format(',{0},', parameters.stages), ',container,') }}:
+                RESULT_CONTAINER: $(result_container)
+              ${{ if contains(format(',{0},', parameters.stages), ',dast,') }}:
+                RESULT_DAST: $(result_dast)
