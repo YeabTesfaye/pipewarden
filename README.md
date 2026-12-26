@@ -46,7 +46,7 @@ marked `PLANTED` in the code, and fails.
 | `eval` on user input | semgrep | High | Fail |
 | `python-multipart==0.0.6` with known CVEs | trivy fs (also trivy image) | High | Fail |
 | Dockerfile runs as root | trivy config (also semgrep) | High | Fail |
-| Old base image, not pinned | trivy image | Critical and High | Fail |
+| Old base image with known CVEs | trivy image | Critical and High | Fail |
 | Privileged Kubernetes container | trivy config | High | Fail |
 | No resource limits | trivy config | Low | Reported, does not block |
 | Input reflected without escaping (XSS) | ZAP API scan | High | Fail |

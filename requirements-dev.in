@@ -4,3 +4,5 @@ pytest==9.2.0
 pyyaml==6.0.5
 ruff==0.17.8
 types-PyYAML==6.0.12.20261226
+# Needed on Windows only, listed so that hash checking works there too.
+colorama==0.4.6

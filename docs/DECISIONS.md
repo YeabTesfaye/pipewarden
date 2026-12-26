@@ -57,6 +57,9 @@ Choices made while building the template, and why.
 
 ## Pipeline
 
+The base image in the demo Dockerfile is also not pinned by digest. No scanner here reports
+that by itself: the CVEs of the old image are what fail the build.
+
 22. **Signing lives in `ci.yml`, not in the reusable workflow.** A reusable job that asks for
     `id-token: write` would force every caller to grant it, even with signing off.
 23. **Call the reusable workflow once per run.** Artifact names are fixed. For several
