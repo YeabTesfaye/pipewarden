@@ -1,0 +1,29 @@
+# What fails the build. Severities: critical, high, medium, low, info. "any" means all of them.
+# A severity that is in neither list is ignored (still visible in the raw reports).
+
+# block       = blocking findings fail the build.
+# report-only = show findings but do not fail. Use this during the first weeks of a rollout.
+#               Missing reports and expired accepted risks still fail.
+mode: block
+
+scanners:
+  gitleaks:
+    fail_on: any          # every secret blocks
+  semgrep:
+    fail_on: [critical, high]
+    warn_on: [medium]
+  trivy-fs:
+    fail_on: [critical, high]
+    warn_on: [medium]
+  trivy-config:
+    fail_on: [critical, high]
+    warn_on: [medium]
+  trivy-image:
+    fail_on: [critical, high]
+    warn_on: [medium]
+    # Operating system packages often have CVEs with no fix yet. Those are shown as
+    # warnings. They start to block as soon as a fixed version is published.
+    only_fixable: true
+  zap:
+    fail_on: [critical, high]
+    warn_on: [medium]

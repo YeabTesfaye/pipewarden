@@ -1,0 +1,48 @@
+{
+  "site": [
+    {
+      "@name": "http://target:8000",
+      "alerts": [
+        {
+          "pluginid": "40012",
+          "alertRef": "40012",
+          "riskcode": "3",
+          "confidence": "2",
+          "alert": "Cross Site Scripting (Reflected)",
+          "instances": [
+            {
+              "uri": "http://target:8000/greet?name=a"
+            },
+            {
+              "uri": "http://target:8000/greet?name=b"
+            }
+          ]
+        },
+        {
+          "pluginid": "10038",
+          "alertRef": "10038",
+          "riskcode": "2",
+          "confidence": "2",
+          "alert": "CSP header not set",
+          "instances": [
+            {
+              "uri": "http://target:8000/greet?name=a"
+            }
+          ]
+        },
+        {
+          "pluginid": "99999",
+          "alertRef": "99999",
+          "riskcode": "3",
+          "confidence": "0",
+          "alert": "Marked false positive",
+          "instances": [
+            {
+              "uri": "http://target:8000/x"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

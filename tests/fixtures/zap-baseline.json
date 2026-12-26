@@ -1,0 +1,21 @@
+{
+  "site": [
+    {
+      "@name": "http://target:8000",
+      "alerts": [
+        {
+          "pluginid": "10021",
+          "alertRef": "10021",
+          "riskcode": "1",
+          "confidence": "2",
+          "alert": "Header missing",
+          "instances": [
+            {
+              "uri": "http://target:8000/health"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

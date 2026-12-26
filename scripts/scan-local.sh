@@ -16,7 +16,7 @@ stages=("$@")
 # Old reports must never be mistaken for new ones.
 reports="${REPORT_DIR:?}"
 for name in gitleaks.sarif semgrep.sarif trivy-fs.sarif trivy-config.sarif trivy-image.sarif \
-  zap-baseline.json zap-api.json zap-baseline.html zap-api.html sbom.cdx.json summary.md; do
+  zap-baseline.json zap-api.json zap-baseline.html zap-api.html sbom.cdx.json summary.md gate-junit.xml; do
   rm -f "${reports:?}/$name"
 done
 

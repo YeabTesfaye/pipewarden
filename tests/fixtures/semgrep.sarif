@@ -1,0 +1,88 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "x",
+          "rules": [
+            {
+              "id": "toolkit-rules.sql-built-from-string",
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "python.lang.medium-rule",
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            },
+            {
+              "id": "python.lang.low-rule",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "toolkit-rules.sql-built-from-string",
+          "message": {
+            "text": "SQL is built\nfrom a string"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/db.py"
+                },
+                "region": {
+                  "startLine": 26
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "python.lang.medium-rule",
+          "message": {
+            "text": "medium"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/main.py"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "python.lang.low-rule",
+          "message": {
+            "text": "low"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/main.py"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

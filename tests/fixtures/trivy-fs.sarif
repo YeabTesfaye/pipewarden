@@ -1,0 +1,46 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "x",
+          "rules": [
+            {
+              "id": "CVE-2099-0001",
+              "shortDescription": {
+                "text": "Example flaw"
+              },
+              "properties": {
+                "tags": [
+                  "vulnerability",
+                  "HIGH"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "CVE-2099-0001",
+          "message": {
+            "text": "Package: example-lib\nInstalled Version: 1.0\nVulnerability X\nSeverity: HIGH\nFixed Version: 1.1\nLink: n/a"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/requirements.txt"
+                },
+                "region": {
+                  "startLine": 7
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

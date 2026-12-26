@@ -205,7 +205,7 @@ stage_gate() {
         --require-hashes -r /toolkit/scripts/requirements-gate.txt &&
       exec python /toolkit/scripts/gate.py "$@"' gate \
     --reports /reports --thresholds "$thresholds" --allowlist "$allowlist" \
-    --stages "$stages" --summary /reports/summary.md ${mode[@]+"${mode[@]}"}
+    --stages "$stages" --summary /reports/summary.md --junit /reports/gate-junit.xml ${mode[@]+"${mode[@]}"}
 }
 
 [ "$#" -gt 0 ] || die "usage: scan.sh secrets|sast|sca|iac|container|dast|gate ..."

@@ -1,0 +1,17 @@
+# Accepted risks. Every entry is temporary.
+#
+# Required: rule, reason, owner, expires, and at least one of path or package.
+# Optional: tool (gitleaks, semgrep, trivy-fs, trivy-config, trivy-image, zap).
+# path accepts wildcards. For ZAP it matches the URL path, for example /search.
+# The entry is valid up to and including the expiry date. After that the build fails.
+#
+# Example:
+#
+# accepted_risks:
+#   - rule: CVE-2099-0001
+#     package: example-lib
+#     reason: The vulnerable function is not called. Upgrade is planned.
+#     owner: payments-team
+#     expires: 2027-03-31
+
+accepted_risks: []

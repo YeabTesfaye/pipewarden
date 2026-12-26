@@ -1,0 +1,76 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "x",
+          "rules": [
+            {
+              "id": "CVE-2099-0002",
+              "shortDescription": {
+                "text": "Fixable"
+              },
+              "properties": {
+                "tags": [
+                  "vulnerability",
+                  "CRITICAL"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2099-0003",
+              "shortDescription": {
+                "text": "No fix"
+              },
+              "properties": {
+                "tags": [
+                  "vulnerability",
+                  "HIGH"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "CVE-2099-0002",
+          "message": {
+            "text": "Package: libfixed\nInstalled Version: 1.0\nVulnerability X\nSeverity: HIGH\nFixed Version: 2.0\nLink: n/a"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/Dockerfile"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CVE-2099-0003",
+          "message": {
+            "text": "Package: libunfixed\nInstalled Version: 1.0\nVulnerability X\nSeverity: HIGH\nFixed Version: \nLink: n/a"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/Dockerfile"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

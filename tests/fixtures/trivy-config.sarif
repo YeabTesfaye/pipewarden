@@ -1,0 +1,46 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "x",
+          "rules": [
+            {
+              "id": "DS-0002",
+              "shortDescription": {
+                "text": "Root user"
+              },
+              "properties": {
+                "tags": [
+                  "vulnerability",
+                  "HIGH"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "DS-0002",
+          "message": {
+            "text": "Type: dockerfile\nVulnerability DS-0002\nSeverity: HIGH\nMessage: Add a USER line\nLink: n/a"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/Dockerfile"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
