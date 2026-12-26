@@ -1,6 +1,6 @@
 # Evidence: `main`
 
-Commit `adfdef9`, scanned with `make scan` on 2026-12-26. Exit code of the gate: **0**.
+Scanned with `make scan` on 2026-12-26. Exit code of the gate: **0**.
 
 Scanner databases and rules change over time, so your numbers can differ.
 

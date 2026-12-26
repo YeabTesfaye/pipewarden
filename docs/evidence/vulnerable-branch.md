@@ -1,6 +1,6 @@
 # Evidence: `demo/vulnerable`
 
-Commit `b6ca038`, scanned with `make scan` on 2026-12-26. Exit code of the gate: **1**.
+Scanned with `make scan` on 2026-12-26. Exit code of the gate: **1**.
 
 Scanner databases and rules change over time, so your numbers can differ.
 
@@ -26,7 +26,7 @@ Scanner databases and rules change over time, so your numbers can differ.
 
 | Result | Severity | Scanner | Rule | Location | Message |
 |---|---|---|---|---|---|
-| fail | high | gitleaks | aws-access-token | app/settings.ini:4 | aws-access-token has detected secret for file app/settings.ini at commit b6ca038a6af90095e804a1d390cbe51922... |
+| fail | high | gitleaks | aws-access-token | app/settings.ini:4 | aws-access-token has detected secret for file app/settings.ini at commit (hash)... |
 
 ### Insecure code: SQL string formatting, `eval` and more (semgrep)
 
