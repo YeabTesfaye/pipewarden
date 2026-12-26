@@ -1,0 +1,412 @@
+# Reusable security pipeline. Call it from your repository:
+#
+#   jobs:
+#     security:
+#       permissions:
+#         contents: read
+#         security-events: write
+#         actions: read
+#       uses: OWNER/secure-pipeline-template/.github/workflows/security.yml@COMMIT_SHA
+#
+# Scanner jobs only report. The "gate" job applies policy/thresholds.yml and
+# policy/allowlist.yml and decides pass or fail.
+name: security
+
+on:
+  workflow_call:
+    inputs:
+      app-path:
+        description: Folder that contains the Dockerfile
+        type: string
+        default: app
+      image-name:
+        description: Local name for the built image (letters, digits, dashes)
+        type: string
+        default: sample-app
+      app-port:
+        description: Port the application listens on
+        type: number
+        default: 8000
+      health-path:
+        description: Path that returns 200 when the application is ready
+        type: string
+        default: /health
+      openapi-path:
+        description: Path of the OpenAPI document, used by the ZAP API scan
+        type: string
+        default: /openapi.json
+      stages:
+        description: Comma separated, no spaces
+        type: string
+        default: secrets,sast,sca,iac,container,dast
+      semgrep-configs:
+        description: Semgrep rulesets, separated by spaces
+        type: string
+        default: p/python p/owasp-top-ten p/secrets
+      policy-path:
+        description: Folder in your repository with thresholds.yml and allowlist.yml
+        type: string
+        default: policy
+      report-only:
+        description: Show findings without failing the build (for the rollout period)
+        type: boolean
+        default: false
+      upload-sarif:
+        description: Send results to GitHub code scanning (free on public repositories)
+        type: boolean
+        default: true
+      save-image:
+        description: Keep the scanned image as an artifact, for example to sign it
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.workflow }}-${{ github.ref }}-${{ inputs.image-name }}
+  cancel-in-progress: true
+
+jobs:
+  secrets:
+    name: Secrets (gitleaks)
+    if: contains(format(',{0},', inputs.stages), ',secrets,')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write # upload SARIF
+      actions: read # needed by the upload on private repositories
+    steps:
+      - name: Check out your repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # secrets scanning needs the full history
+          persist-credentials: false
+      # The scripts and default policy come from the same commit as this workflow.
+      - name: Check out the pipeline scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .secure-pipeline
+          persist-credentials: false
+      - name: Move the pipeline scripts out of the scanned folder
+        run: mv .secure-pipeline "$RUNNER_TEMP/pipeline"
+      - name: Scan
+        run: bash "$RUNNER_TEMP/pipeline/scripts/scan.sh" secrets
+        env:
+          REPORT_DIR: ${{ runner.temp }}/reports
+      - name: Upload gitleaks results to code scanning
+        if: inputs.upload-sarif
+        # Pull requests from forks may not be allowed to write. The gate still runs.
+        continue-on-error: ${{ github.event.pull_request.head.repo.fork == true }}
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/reports/gitleaks.sarif
+          category: gitleaks
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-secrets
+          path: ${{ runner.temp }}/reports
+          if-no-files-found: ignore
+          retention-days: 14
+
+  sast:
+    name: SAST (semgrep)
+    if: contains(format(',{0},', inputs.stages), ',sast,')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write # upload SARIF
+      actions: read # needed by the upload on private repositories
+    steps:
+      - name: Check out your repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The scripts and default policy come from the same commit as this workflow.
+      - name: Check out the pipeline scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .secure-pipeline
+          persist-credentials: false
+      - name: Move the pipeline scripts out of the scanned folder
+        run: mv .secure-pipeline "$RUNNER_TEMP/pipeline"
+      - name: Scan
+        run: bash "$RUNNER_TEMP/pipeline/scripts/scan.sh" sast
+        env:
+          SEMGREP_CONFIGS: ${{ inputs.semgrep-configs }}
+          REPORT_DIR: ${{ runner.temp }}/reports
+      - name: Upload semgrep results to code scanning
+        if: inputs.upload-sarif
+        # Pull requests from forks may not be allowed to write. The gate still runs.
+        continue-on-error: ${{ github.event.pull_request.head.repo.fork == true }}
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/reports/semgrep.sarif
+          category: semgrep
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-sast
+          path: ${{ runner.temp }}/reports
+          if-no-files-found: ignore
+          retention-days: 14
+
+  sca:
+    name: Dependencies (trivy fs)
+    if: contains(format(',{0},', inputs.stages), ',sca,')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write # upload SARIF
+      actions: read # needed by the upload on private repositories
+    steps:
+      - name: Check out your repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The scripts and default policy come from the same commit as this workflow.
+      - name: Check out the pipeline scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .secure-pipeline
+          persist-credentials: false
+      - name: Move the pipeline scripts out of the scanned folder
+        run: mv .secure-pipeline "$RUNNER_TEMP/pipeline"
+      - name: Scan
+        run: bash "$RUNNER_TEMP/pipeline/scripts/scan.sh" sca
+        env:
+          REPORT_DIR: ${{ runner.temp }}/reports
+      - name: Upload trivy-fs results to code scanning
+        if: inputs.upload-sarif
+        # Pull requests from forks may not be allowed to write. The gate still runs.
+        continue-on-error: ${{ github.event.pull_request.head.repo.fork == true }}
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/reports/trivy-fs.sarif
+          category: trivy-fs
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-sca
+          path: ${{ runner.temp }}/reports
+          if-no-files-found: ignore
+          retention-days: 14
+
+  iac:
+    name: IaC and config (trivy config)
+    if: contains(format(',{0},', inputs.stages), ',iac,')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write # upload SARIF
+      actions: read # needed by the upload on private repositories
+    steps:
+      - name: Check out your repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The scripts and default policy come from the same commit as this workflow.
+      - name: Check out the pipeline scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .secure-pipeline
+          persist-credentials: false
+      - name: Move the pipeline scripts out of the scanned folder
+        run: mv .secure-pipeline "$RUNNER_TEMP/pipeline"
+      - name: Scan
+        run: bash "$RUNNER_TEMP/pipeline/scripts/scan.sh" iac
+        env:
+          REPORT_DIR: ${{ runner.temp }}/reports
+      - name: Upload trivy-config results to code scanning
+        if: inputs.upload-sarif
+        # Pull requests from forks may not be allowed to write. The gate still runs.
+        continue-on-error: ${{ github.event.pull_request.head.repo.fork == true }}
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/reports/trivy-config.sarif
+          category: trivy-config
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-iac
+          path: ${{ runner.temp }}/reports
+          if-no-files-found: ignore
+          retention-days: 14
+
+  container:
+    name: Container image and SBOM (trivy image)
+    if: contains(format(',{0},', inputs.stages), ',container,')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write # upload SARIF
+      actions: read # needed by the upload on private repositories
+    steps:
+      - name: Check out your repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The scripts and default policy come from the same commit as this workflow.
+      - name: Check out the pipeline scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .secure-pipeline
+          persist-credentials: false
+      - name: Move the pipeline scripts out of the scanned folder
+        run: mv .secure-pipeline "$RUNNER_TEMP/pipeline"
+      - name: Scan
+        run: bash "$RUNNER_TEMP/pipeline/scripts/scan.sh" container
+        env:
+          APP_PATH: ${{ inputs.app-path }}
+          IMAGE_NAME: ${{ inputs.image-name }}
+          KEEP_IMAGE_TAR: ${{ inputs.save-image }}
+          REPORT_DIR: ${{ runner.temp }}/reports
+      - name: Upload trivy-image results to code scanning
+        if: inputs.upload-sarif
+        # Pull requests from forks may not be allowed to write. The gate still runs.
+        continue-on-error: ${{ github.event.pull_request.head.repo.fork == true }}
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/reports/trivy-image.sarif
+          category: trivy-image
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-container
+          path: |
+            ${{ runner.temp }}/reports
+            !${{ runner.temp }}/reports/image.tar
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Keep the SBOM
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-cyclonedx
+          path: ${{ runner.temp }}/reports/sbom.cdx.json
+      - name: Keep the scanned image
+        if: inputs.save-image
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scanned-image
+          path: ${{ runner.temp }}/reports/image.tar
+          retention-days: 1
+
+  dast:
+    name: DAST (OWASP ZAP)
+    if: contains(format(',{0},', inputs.stages), ',dast,')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Check out your repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The scripts and default policy come from the same commit as this workflow.
+      - name: Check out the pipeline scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .secure-pipeline
+          persist-credentials: false
+      - name: Move the pipeline scripts out of the scanned folder
+        run: mv .secure-pipeline "$RUNNER_TEMP/pipeline"
+      - name: Scan
+        run: bash "$RUNNER_TEMP/pipeline/scripts/scan.sh" dast
+        env:
+          APP_PATH: ${{ inputs.app-path }}
+          IMAGE_NAME: ${{ inputs.image-name }}
+          APP_PORT: ${{ inputs.app-port }}
+          HEALTH_PATH: ${{ inputs.health-path }}
+          OPENAPI_PATH: ${{ inputs.openapi-path }}
+          POLICY_PATH: ${{ inputs.policy-path }}
+          REPORT_DIR: ${{ runner.temp }}/reports
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-dast
+          path: ${{ runner.temp }}/reports
+          if-no-files-found: ignore
+          retention-days: 14
+
+  gate:
+    name: Security gate
+    needs: [secrets, sast, sca, iac, container, dast]
+    # always(): a skipped required check counts as passed, so the gate must never be skipped.
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out your repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The scripts and default policy come from the same commit as this workflow.
+      - name: Check out the pipeline scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .secure-pipeline
+          persist-credentials: false
+      - name: Move the pipeline scripts out of the scanned folder
+        run: mv .secure-pipeline "$RUNNER_TEMP/pipeline"
+      - name: Download all reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: reports-*
+          path: ${{ runner.temp }}/reports
+          merge-multiple: true
+      - name: Apply the policy
+        run: bash "$RUNNER_TEMP/pipeline/scripts/scan.sh" gate
+        env:
+          REPORT_DIR: ${{ runner.temp }}/reports
+          STAGES: ${{ inputs.stages }}
+          POLICY_PATH: ${{ inputs.policy-path }}
+          GATE_MODE: ${{ inputs.report-only && 'report-only' || '' }}
+      - name: Write the job summary
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/reports/summary.md" ]; then
+            cat "$RUNNER_TEMP/reports/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Keep the gate result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gate-result
+          path: |
+            ${{ runner.temp }}/reports/summary.md
+            ${{ runner.temp }}/reports/gate-junit.xml
+          if-no-files-found: ignore
+      - name: Fail if a scanner job did not finish
+        if: always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+        run: |
+          echo "A scanner job failed or was cancelled, so the result is not trustworthy."
+          exit 1

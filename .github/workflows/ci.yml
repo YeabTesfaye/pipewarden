@@ -1,0 +1,74 @@
+# This repository's own pipeline. It uses the reusable workflow like any other project.
+name: ci
+
+# "pull_request", never "pull_request_target": code from a fork must not run with
+# write access or secrets. See docs/CICD_RISKS.md.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * 1" # weekly: new CVEs appear even when the code does not change
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint and test the gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: make lint test
+
+  security:
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    uses: ./.github/workflows/security.yml
+    with:
+      save-image: ${{ github.event_name == 'push' && vars.ENABLE_SIGNING == 'true' }}
+
+  # Optional and off by default. To turn it on, create the repository variable
+  # ENABLE_SIGNING with the value "true". Signs the exact image that was scanned,
+  # with a short-lived certificate from GitHub OIDC. No signing key is stored.
+  # Note: keyless signing records the repository name in a public transparency log.
+  sign:
+    name: Push and sign the image
+    needs: [quality, security]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ENABLE_SIGNING == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io
+      id-token: write # keyless signing
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: scanned-image
+          path: ${{ runner.temp }}
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Push and sign by digest
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          docker load --input "$RUNNER_TEMP/image.tar"
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/sample-app"
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker tag sample-app:scan "$image:$GITHUB_SHA"
+          docker push "$image:$GITHUB_SHA"
+          digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$image:$GITHUB_SHA")"
+          cosign sign --yes "$digest"
