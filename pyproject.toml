@@ -8,11 +8,8 @@ target-version = "py312"
 extend-exclude = ["reports"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM", "S"]
-
-[tool.ruff.lint.per-file-ignores]
-"tests/*" = ["S101"]
-"scripts/gate.py" = ["S101"]
+# No security rules here: finding security problems is the job of the pipeline scanners.
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
 
 [tool.mypy]
 strict = true

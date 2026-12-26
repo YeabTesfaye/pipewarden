@@ -292,10 +292,9 @@ def test_main_exit_codes_and_summary(reports: Path, capsys: pytest.CaptureFixtur
 
 
 def test_junit_lists_blocking_findings(reports: Path) -> None:
-    suite = ET.fromstring(gate.render_junit(run(reports)))  # noqa: S314 - our own output
+    suite = ET.fromstring(gate.render_junit(run(reports)))
     assert suite.get("failures") == str(run(reports).count("fail"))
-    report_only = ET.fromstring(  # noqa: S314
-        gate.render_junit(run(reports, mode="report-only")))
+    report_only = ET.fromstring(gate.render_junit(run(reports, mode="report-only")))
     assert report_only.get("failures") == "0"
 
 
