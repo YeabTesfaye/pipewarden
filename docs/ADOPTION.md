@@ -28,7 +28,7 @@ entry (rule and file path) so the old commit does not block every build.
 
 ## Week 3: block
 
-1. Set `report-only: false`.
+1. Remove `report-only: true` from the workflow (the default is `false`).
 2. Make **Security gate** a required status check on the main branch (for a reusable workflow it
    appears as `security / Security gate`).
 3. Tell the team what blocks: any secret, and Critical or High from the other scanners.

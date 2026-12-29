@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import html
 import json
 import re
 import sys
 import xml.etree.ElementTree as ET
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
@@ -124,6 +125,7 @@ class GateResult:
     verdicts: list[Verdict] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     reports: list[str] = field(default_factory=list)
+    merged_rows: int = 0  # repeated image rows, see merge_image_packages
 
     def count(self, result: str) -> int:
         return sum(1 for v in self.verdicts if v.result == result)
@@ -409,6 +411,33 @@ def judge(finding: Finding, policy: Policy, risks: Sequence[AcceptedRisk],
     return Verdict(finding, result)
 
 
+def merge_image_packages(verdicts: Sequence[Verdict]) -> list[Verdict]:
+    """Count one image CVE once, and list every package it affects.
+
+    Trivy writes one row per installed package, but Debian splits one source into many
+    packages. A single util-linux CVE gives nine rows that one upgrade fixes. Rows stay apart
+    when the result, the accepted risk or the fixed version differs, so a merge never hides work.
+    """
+    groups: dict[tuple[object, ...], list[Verdict]] = {}
+    for number, v in enumerate(verdicts):
+        f = v.finding
+        key: tuple[object, ...] = (number,)
+        if f.tool == "trivy-image" and f.package:
+            # The message without the package name holds the title and the fixed version.
+            title = f.message.removeprefix(f"{f.package}: ")
+            key = (f.rule_id, f.severity, title, v.result, v.accepted)
+        groups.setdefault(key, []).append(v)
+    merged = []
+    for members in groups.values():
+        first = members[0]
+        if len(members) > 1:
+            packages = sorted({str(m.finding.package) for m in members})
+            first = replace(first, finding=replace(
+                first.finding, location=f"image ({', '.join(packages)})"))
+        merged.append(first)
+    return merged
+
+
 def run_gate(reports_dir: Path, thresholds_file: Path, allowlist_file: Path | None,
              stages: Sequence[str], today: dt.date, mode: str | None = None) -> GateResult:
     result = GateResult(mode=mode or "block")
@@ -457,6 +486,10 @@ def run_gate(reports_dir: Path, thresholds_file: Path, allowlist_file: Path | No
     if not result.reports:
         result.errors.append(f"No reports found in {reports_dir}.")
 
+    rows = len(result.verdicts)
+    result.verdicts = merge_image_packages(result.verdicts)
+    result.merged_rows = rows - len(result.verdicts)
+
     order = {"fail": 0, "warn": 1, "accepted": 2, "ignore": 3}
     result.verdicts.sort(
         key=lambda v: (order[v.result], SEVERITIES.index(v.finding.severity),
@@ -494,6 +527,13 @@ def _headline(result: GateResult) -> str:
     return "PASS"
 
 
+def _merge_note(result: GateResult) -> str:
+    if not result.merged_rows:
+        return ""
+    return (f"One image CVE counts once, with every affected package listed: {result.merged_rows} "
+            "repeated rows were merged.")
+
+
 def _grouped(verdicts: Sequence[Verdict]) -> list[tuple[Verdict, int]]:
     """One row per rule: the same CVE often appears in several packages of one image."""
     groups: dict[tuple[str, str], list[Verdict]] = {}
@@ -521,6 +561,8 @@ def render_text(result: GateResult, max_warnings: int = 15) -> str:
             )
     if len(warnings) > max_warnings:
         lines.append(f"... {len(warnings) - max_warnings} more warning rules: see the reports.")
+    if result.merged_rows:
+        lines += ["", _merge_note(result)]
     if result.errors:
         lines.append("")
         lines += [f"ERROR: {e}" for e in result.errors]
@@ -549,7 +591,7 @@ def _finding_table(verdicts: Sequence[Verdict], limit: int = 100) -> list[str]:
         f = v.finding
         lines.append(
             f"| {f.severity} | {f.tool} | {_cell(f.rule_id.split('.')[-1], 60)} "
-            f"| {_cell(_where(f), 80)} | {_cell(f.message)} |"
+            f"| {_cell(_where(f), 400)} | {_cell(f.message)} |"
         )
     if len(verdicts) > limit:
         lines.append(f"\n{len(verdicts) - limit} more rows are in the report artifacts.")
@@ -568,6 +610,8 @@ def render_markdown(result: GateResult) -> str:
         lines += ["", "### Errors", ""] + [f"- {_cell(e, 400)}" for e in result.errors]
     lines += ["", "| Scanner | Fail | Warn | Accepted | Ignored |", "|---|---:|---:|---:|---:|"]
     lines += [f"| {t} | {f} | {w} | {a} | {i} |" for t, f, w, a, i in _tool_counts(result)]
+    if result.merged_rows:
+        lines += ["", _merge_note(result)]
     failed = [v for v in result.verdicts if v.result == "fail"]
     warned = [v for v in result.verdicts if v.result == "warn"]
     accepted = [v for v in result.verdicts if v.result == "accepted"]
@@ -584,10 +628,199 @@ def render_markdown(result: GateResult) -> str:
             assert risk is not None
             lines.append(
                 f"| {_cell(v.finding.rule_id.split('.')[-1], 60)} "
-                f"| {_cell(_where(v.finding), 80)} | {_cell(risk.owner)} | {risk.expires} "
+                f"| {_cell(_where(v.finding), 400)} | {_cell(risk.owner)} | {risk.expires} "
                 f"| {_cell(risk.reason, 200)} |"
             )
     return "\n".join(lines) + "\n"
+
+
+# What each scanner checks, in words a reader without a security background understands.
+TOOL_LABELS: dict[str, tuple[str, str]] = {
+    "gitleaks": ("Leaked secrets", "Keys, tokens and passwords in the git history"),
+    "semgrep": ("Insecure code", "Injection, unsafe functions, weak settings"),
+    "trivy-fs": ("Vulnerable dependencies", "Known CVEs in the packages the app uses"),
+    "trivy-config": ("Docker and Kubernetes", "Risky settings in infrastructure files"),
+    "trivy-image": ("Container image", "Known CVEs in the image that would be shipped"),
+    "zap-baseline": ("Running app, passive", "Missing headers and unsafe responses"),
+    "zap-api": ("Running app, active", "Simulated attacks on every API endpoint"),
+}
+
+HTML_STYLE = """
+:root { color-scheme: light; --page: #f6f6f6; --card: #ffffff; --ink: #191919; --muted: #666666;
+  --line: #e7e7e7; --pass: #006c10; --fail: #b3261e; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 15px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1120px; margin: 0 auto; padding: 32px 24px 48px; }
+header { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  color: var(--muted); font-size: 13px; margin-bottom: 16px; }
+header strong { color: var(--ink); font-size: 15px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+  margin-bottom: 16px; padding: 20px 24px; }
+.verdict { color: #ffffff; border: 0; }
+.verdict.pass { background: var(--pass); }
+.verdict.fail { background: var(--fail); }
+.verdict h1 { margin: 0; font-size: 28px; line-height: 1.25; }
+.verdict p { margin: 4px 0 0; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;
+  margin-bottom: 16px; }
+.tiles .card { margin: 0; }
+.tiles b { display: block; font-size: 32px; line-height: 1.2; font-weight: 600; }
+.tiles span { color: var(--muted); font-size: 13px; }
+h2 { font-size: 18px; margin: 0 0 12px; }
+h3 { font-size: 15px; margin: 20px 0 8px; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; color: var(--muted); font-weight: 500; font-size: 13px; }
+th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+.findings { table-layout: fixed; min-width: 640px; }
+.findings th:first-child { width: 96px; }
+.findings th:last-child { width: 270px; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td small { display: block; color: var(--muted); }
+td.where { font-family: ui-monospace, Consolas, monospace; font-size: 13px;
+  overflow-wrap: anywhere; }
+.chip { display: inline-block; min-width: 72px; padding: 1px 8px; border-radius: 4px;
+  text-align: center; font-size: 12px; font-weight: 600; background: #e7e7e7; color: #191919; }
+.chip.critical { background: #b3261e; color: #ffffff; }
+.chip.high { background: #f18a59; }
+.chip.medium { background: #fbb315; }
+.good { color: var(--pass); font-weight: 600; }
+.bad { color: var(--fail); font-weight: 600; }
+.more, footer { color: var(--muted); font-size: 13px; }
+summary { cursor: pointer; font-weight: 600; }
+"""
+
+
+def _html(text: str, width: int = 200) -> str:
+    """Escape report text for HTML. It can come from untrusted code."""
+    return html.escape(_shorten(_clean(text), width), quote=True)
+
+
+def _html_findings(verdicts: Sequence[Verdict], limit: int) -> list[str]:
+    groups = _grouped(verdicts)
+    lines = [
+        '<div class="scroll"><table class="findings"><thead><tr><th>Severity</th><th>Problem</th>'
+        "<th>Where</th></tr></thead><tbody>"
+    ]
+    for v, count in groups[:limit]:
+        f = v.finding
+        more = f"<small>and {count - 1} more</small>" if count > 1 else ""
+        lines.append(
+            f'<tr><td><span class="chip {f.severity}">{f.severity.capitalize()}</span></td>'
+            f"<td>{_html(f.message)}<small>{_html(f.rule_id.split('.')[-1], 80)}</small></td>"
+            f'<td class="where">{_html(_where(f), 400)}{more}</td></tr>'
+        )
+    lines.append("</tbody></table></div>")
+    if len(groups) > limit:
+        hidden = len(groups) - limit
+        lines.append(f'<p class="more">{hidden} more rules are in the raw reports.</p>')
+    return lines
+
+
+def _html_verdict(result: GateResult) -> tuple[str, str]:
+    blocking = result.count("fail")
+    problems = f"{blocking} blocking finding{'' if blocking == 1 else 's'}"
+    if result.errors:
+        return "Failed: do not merge", (
+            f"The result is not complete: {len(result.errors)} error(s) in the pipeline or policy, "
+            f"and {problems}."
+        )
+    if not result.passed:
+        return "Failed: do not merge", f"{problems} must be fixed or formally accepted first."
+    if blocking:
+        return "Passed in report-only mode", f"{problems} would stop this change in blocking mode."
+    return "Passed: nothing blocks this merge", "No finding breaks the security policy."
+
+
+def render_html(result: GateResult, subject: str = "", today: dt.date | None = None) -> str:
+    """One self-contained page for people who do not work in the CI system.
+
+    No scripts and no external files, so it can be opened offline or sent by email.
+    """
+    title, sentence = _html_verdict(result)
+    accepted = [v for v in result.verdicts if v.result == "accepted"]
+    out = [
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">',
+        '<meta http-equiv="Content-Security-Policy" '
+        "content=\"default-src 'none'; style-src 'unsafe-inline'\">",
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        f"<title>Security report: {_html(title)}</title><style>{HTML_STYLE}</style></head><body>"
+        "<main>",
+        f"<header><span><strong>PipeWarden security report</strong> {_html(subject)}</span>"
+        f"<span>{today or ''} &middot; mode: {_html(result.mode)}</span></header>",
+        f'<section class="card verdict {"pass" if result.passed else "fail"}">'
+        f"<h1>{_html(title)}</h1><p>{_html(sentence)}</p></section>",
+        '<section class="tiles">',
+    ]
+    for value, label in (
+        (result.count("fail"), "Blocking: stop the merge"),
+        (result.count("warn"), "Warnings: shown, do not block"),
+        (len(accepted), "Accepted risks, time-limited"),
+        (len(result.errors), "Pipeline or policy errors"),
+    ):
+        out.append(f'<div class="card"><b>{value:,}</b><span>{label}</span></div>')
+    out.append("</section>")
+
+    if result.errors:
+        out.append('<section class="card"><h2>Errors</h2><ul>')
+        out += [f"<li>{_html(error, 400)}</li>" for error in result.errors]
+        out.append("</ul></section>")
+
+    out.append(
+        '<section class="card"><h2>What was checked</h2><div class="scroll"><table><thead><tr>'
+        '<th>Check</th><th>Scanner</th><th>Result</th><th class="num">Blocking</th>'
+        '<th class="num">Warnings</th><th class="num">Accepted</th></tr></thead><tbody>'
+    )
+    for tool, failed, warned, ok, _ in _tool_counts(result):
+        label, detail = TOOL_LABELS[tool]
+        state = '<span class="bad">&#10005; Blocks</span>' if failed else (
+            '<span class="good">&#10003; Passes</span>')
+        out.append(
+            f"<tr><td>{label}<small>{detail}</small></td><td>{tool}</td><td>{state}</td>"
+            f'<td class="num">{failed}</td><td class="num">{warned}</td>'
+            f'<td class="num">{ok}</td></tr>'
+        )
+    out.append("</tbody></table></div>")
+    if result.merged_rows:
+        out.append(f'<p class="more">{_merge_note(result)}</p>')
+    out.append("</section>")
+
+    for result_name, heading, limit in (("fail", "Blocking findings", 10),
+                                        ("warn", "Warnings", 5)):
+        chosen = [v for v in result.verdicts if v.result == result_name]
+        if not chosen:
+            continue
+        # Warnings are folded away: the blocking findings are what the reader must act on.
+        out.append('<section class="card">' + (
+            f"<h2>{heading}</h2>" if result_name == "fail"
+            else f"<details><summary>{heading} ({len(chosen)})</summary>"))
+        for tool in TOOL_LABELS:
+            members = [v for v in chosen if v.finding.tool == tool]
+            if members:
+                out.append(f"<h3>{TOOL_LABELS[tool][0]} ({len(members)})</h3>")
+                out += _html_findings(members, limit)
+        out.append("</section>" if result_name == "fail" else "</details></section>")
+
+    if accepted:
+        out.append(
+            '<section class="card"><h2>Accepted risks</h2><div class="scroll"><table><thead><tr>'
+            "<th>Rule</th><th>Where</th><th>Owner</th><th>Expires</th><th>Reason</th></tr></thead>"
+            "<tbody>"
+        )
+        for v in accepted:
+            risk = v.accepted
+            assert risk is not None
+            out.append(
+                f"<tr><td>{_html(v.finding.rule_id.split('.')[-1], 80)}</td>"
+                f'<td class="where">{_html(_where(v.finding), 120)}</td>'
+                f"<td>{_html(risk.owner)}</td><td>{risk.expires}</td><td>{_html(risk.reason)}</td></tr>"
+            )
+        out.append("</tbody></table></div></section>")
+    out.append("<footer>One row per rule. The raw scanner reports have every detail.</footer>"
+               "</main></body></html>\n")
+    return "\n".join(out)
 
 
 def render_junit(result: GateResult) -> str:
@@ -628,20 +861,25 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--mode", choices=MODES, help="override the mode in the thresholds file")
     parser.add_argument("--summary", type=Path, help="write a Markdown summary to this file")
     parser.add_argument("--junit", type=Path, help="write blocking findings as JUnit XML")
+    parser.add_argument("--html", type=Path, help="write a self-contained HTML report")
+    parser.add_argument("--subject", default="", help="what was scanned, for the HTML report")
     parser.add_argument("--today", type=dt.date.fromisoformat, help="for tests")
     args = parser.parse_args(argv)
 
+    today = args.today or dt.datetime.now(dt.UTC).date()
     result = run_gate(
         reports_dir=args.reports,
         thresholds_file=args.thresholds,
         allowlist_file=args.allowlist,
         stages=[s.strip() for s in args.stages.split(",") if s.strip()],
-        today=args.today or dt.datetime.now(dt.UTC).date(),
+        today=today,
         mode=args.mode,
     )
     print(render_text(result), end="")
     if args.summary:
         args.summary.write_text(render_markdown(result), encoding="utf-8")
+    if args.html:
+        args.html.write_text(render_html(result, args.subject, today), encoding="utf-8")
     if args.junit:
         args.junit.write_text(render_junit(result), encoding="utf-8")
     return result.exit_code

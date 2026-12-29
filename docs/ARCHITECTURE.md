@@ -9,7 +9,8 @@ The gate reads all reports, applies one policy and passes or fails the build. Th
 
 - one place to tune what blocks a merge,
 - one place to accept a risk, with an owner and an expiry date,
-- one summary to read, not six logs.
+- one summary to read, not six logs: as a CI job summary and as a web page
+  (`security-report.html`).
 
 The gate **fails closed**. A missing report, an empty report, a broken policy file or a crashed
 scanner job fails the build. "No findings" and "the scanner did not run" never look the same.

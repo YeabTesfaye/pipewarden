@@ -35,7 +35,7 @@ openapi_path="${OPENAPI_PATH:-/openapi.json}"
 policy_path="${POLICY_PATH:-policy}"
 stages="${STAGES:-secrets,sast,sca,iac,container,dast}"
 semgrep_configs="${SEMGREP_CONFIGS:-p/python p/owasp-top-ten p/secrets}"
-trivy_cache="${TRIVY_CACHE:-spt-trivy-cache}"
+trivy_cache="${TRIVY_CACHE:-pipewarden-trivy-cache}"
 
 mkdir -p "$report_dir"
 report_dir="$(cd "$report_dir" && pwd)"
@@ -132,8 +132,12 @@ stage_container() {
   docker save "$image" -o "$(hostpath "$report_dir")/image.tar"
   trivy image --input /reports/image.tar --scanners vuln --severity CRITICAL,HIGH,MEDIUM \
     --format sarif --output /reports/trivy-image.sarif
-  # Point code scanning alerts at the Dockerfile, the file a developer can change.
-  sed -i.bak "s|\"/reports/image.tar\"|\"$app_path/Dockerfile\"|g" "$report_dir/trivy-image.sarif"
+  # Point code scanning alerts at the Dockerfile, the file a developer can change. Trivy
+  # reports the tar file or a path inside the image, and neither exists in the repository.
+  # The path must be written as "Dockerfile", not "./Dockerfile", or GitHub cannot link to it.
+  local dockerfile="${app_path%/}/Dockerfile"
+  dockerfile="${dockerfile#./}"
+  sed -i.bak -E "s|^( *\"uri\": )\"[^\"]*\"|\1\"$dockerfile\"|" "$report_dir/trivy-image.sarif"
   rm -f "${report_dir:?}/trivy-image.sarif.bak"
   trivy image --input /reports/image.tar --format cyclonedx --output /reports/sbom.cdx.json
   [ "${KEEP_IMAGE_TAR:-false}" = "true" ] || rm -f "${report_dir:?}/image.tar"
@@ -157,7 +161,7 @@ zap() {
 stage_dast() {
   docker image inspect "$image" >/dev/null 2>&1 || build_image
   log "DAST: OWASP ZAP baseline and API scan"
-  dast_name="spt-dast-$$"
+  dast_name="pipewarden-dast-$$"
   trap dast_cleanup EXIT
   docker network create "$dast_name" >/dev/null
   docker run -d --name "$dast_name" --network "$dast_name" --network-alias target "$image" >/dev/null
@@ -195,6 +199,12 @@ stage_gate() {
   elif [ "$target" != "$toolkit" ]; then
     allowlist="/dev/null" # never apply the template's accepted risks to another repository
   fi
+  # What was scanned, shown at the top of the HTML report.
+  local subject commit
+  subject="${GITHUB_REPOSITORY:-${BUILD_REPOSITORY_NAME:-$(basename "$target")}}"
+  if commit="$(git -c safe.directory='*' -C "$(hostpath "$target")" rev-parse --short HEAD 2>/dev/null)"; then
+    subject="$subject at $commit"
+  fi
   local mode=()
   [ -n "${GATE_MODE:-}" ] && mode=(--mode "$GATE_MODE")
   docker run --rm -e PYTHONDONTWRITEBYTECODE=1 \
@@ -205,7 +215,8 @@ stage_gate() {
         --require-hashes -r /toolkit/scripts/requirements-gate.txt &&
       exec python /toolkit/scripts/gate.py "$@"' gate \
     --reports /reports --thresholds "$thresholds" --allowlist "$allowlist" \
-    --stages "$stages" --summary /reports/summary.md --junit /reports/gate-junit.xml ${mode[@]+"${mode[@]}"}
+    --stages "$stages" --summary /reports/summary.md --junit /reports/gate-junit.xml \
+    --html /reports/security-report.html --subject "$subject" ${mode[@]+"${mode[@]}"}
 }
 
 [ "$#" -gt 0 ] || die "usage: scan.sh secrets|sast|sca|iac|container|dast|gate ..."

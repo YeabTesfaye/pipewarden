@@ -268,6 +268,56 @@ def test_empty_allowlist_file_is_fine(reports: Path) -> None:
     assert run(reports, "").errors == []
 
 
+# --- repeated image rows -----------------------------------------------------
+
+
+def image_report(reports: Path, rows: list[tuple[str, str, str]]) -> None:
+    """Write an image report with (CVE, package, fixed version) rows, all rated High."""
+    rules = [{"id": cve, "shortDescription": {"text": "title"}, "properties": {"tags": ["HIGH"]}}
+             for cve in sorted({row[0] for row in rows})]
+    results = [{"ruleId": cve, "message": {"text": f"Package: {package}\nFixed Version: {fixed}\n"}}
+               for cve, package, fixed in rows]
+    run_data = {"tool": {"driver": {"rules": rules}}, "results": results}
+    write(reports / "trivy-image.sarif", json.dumps({"runs": [run_data]}))
+
+
+def image_verdicts(result: gate.GateResult) -> list[tuple[str, str, str]]:
+    return [(v.finding.rule_id, v.result, v.finding.location) for v in result.verdicts
+            if v.finding.tool == "trivy-image"]
+
+
+def test_one_image_cve_counts_once_and_lists_every_package(reports: Path) -> None:
+    image_report(reports, [("CVE-1", "mount", ""), ("CVE-1", "login", ""), ("CVE-2", "tar", "")])
+    result = run(reports)
+    assert image_verdicts(result) == [
+        ("CVE-1", "warn", "image (login, mount)"), ("CVE-2", "warn", "image (tar)")]
+    assert result.merged_rows == 1
+    for text in (gate.render_text(result), gate.render_markdown(result), gate.render_html(result)):
+        assert "image (login, mount)" in text
+        assert "1 repeated rows were merged" in text
+
+
+def test_different_fixed_versions_are_not_merged(reports: Path) -> None:
+    image_report(reports, [("CVE-1", "a", "1.1"), ("CVE-1", "b", "2.4"), ("CVE-1", "c", "")])
+    assert sorted(r for _, r, _ in image_verdicts(run(reports))) == ["fail", "fail", "warn"]
+
+
+def test_accepting_one_package_does_not_accept_the_others(reports: Path) -> None:
+    image_report(reports, [("CVE-1", "a", "1.1"), ("CVE-1", "b", "1.1"), ("CVE-1", "c", "1.1")])
+    result = run(reports, entry("CVE-1", "package: a"))
+    assert image_verdicts(result) == [
+        ("CVE-1", "fail", "image (b, c)"), ("CVE-1", "accepted", "image (a)")]
+
+
+def test_same_code_rule_in_two_files_is_not_merged(reports: Path) -> None:
+    data = json.loads((reports / "semgrep.sarif").read_text(encoding="utf-8"))
+    results = data["runs"][0]["results"]
+    before = run(reports).count("fail")
+    results.append(json.loads(json.dumps(results[0])))
+    write(reports / "semgrep.sarif", json.dumps(data))
+    assert run(reports).count("fail") == before + 1
+
+
 # --- output and exit code ----------------------------------------------------
 
 
@@ -282,12 +332,14 @@ def test_markdown_escapes_report_text(reports: Path) -> None:
 
 def test_main_exit_codes_and_summary(reports: Path, capsys: pytest.CaptureFixture[str]) -> None:
     summary = reports.parent / "summary.md"
-    args = ["--reports", str(reports), "--summary", str(summary),
+    page = reports.parent / "report.html"
+    args = ["--reports", str(reports), "--summary", str(summary), "--html", str(page),
             "--thresholds", str(write(reports.parent / "t.yml", THRESHOLDS)),
             "--allowlist", str(write(reports.parent / "a.yml", "")), "--today", "2027-01-15"]
     assert gate.main(args) == 1
     assert "Gate: FAIL" in capsys.readouterr().out
     assert "Blocking findings" in summary.read_text(encoding="utf-8")
+    assert "2027-01-15" in page.read_text(encoding="utf-8")
     assert gate.main([*args, "--mode", "report-only"]) == 0
 
 
@@ -296,6 +348,38 @@ def test_junit_lists_blocking_findings(reports: Path) -> None:
     assert suite.get("failures") == str(run(reports).count("fail"))
     report_only = ET.fromstring(gate.render_junit(run(reports, mode="report-only")))
     assert report_only.get("failures") == "0"
+
+
+def test_html_escapes_report_text_and_loads_nothing(reports: Path) -> None:
+    data = json.loads((reports / "zap-api.json").read_text(encoding="utf-8"))
+    data["site"][0]["alerts"][0]["alert"] = "<script>alert(1)</script>"
+    write(reports / "zap-api.json", json.dumps(data))
+    page = gate.render_html(run(reports), subject='"><img src=x>')
+    for raw in ("<script", "<img", "http-equiv=\"refresh", "src="):
+        assert raw not in page.replace("&lt;img src=x&gt;", "")
+    assert "&lt;script&gt;alert(1)" in page
+
+
+@pytest.mark.parametrize(("mode", "headline"), [
+    ("block", "Failed: do not merge"),
+    ("report-only", "Passed in report-only mode"),
+])
+def test_html_verdict_matches_the_gate(reports: Path, mode: str, headline: str) -> None:
+    assert f"<h1>{headline}</h1>" in gate.render_html(run(reports, mode=mode))
+
+
+def test_html_never_says_safe_when_a_report_is_missing(tmp_path: Path) -> None:
+    (tmp_path / "reports").mkdir()
+    write(tmp_path / "reports" / "gitleaks.sarif", '{"runs": [{"results": []}]}')
+    page = gate.render_html(run(tmp_path / "reports", stages=["secrets", "dast"]))
+    assert "Failed: do not merge" in page
+    assert "Missing report zap-api.json" in page
+
+
+def test_html_lists_accepted_risks_with_owner_and_expiry(reports: Path) -> None:
+    page = gate.render_html(run(reports, entry()))
+    assert "platform-team" in page
+    assert "2027-06-30" in page
 
 
 def test_clean_reports_pass(tmp_path: Path) -> None:

@@ -28,7 +28,7 @@ Choices made while building the template, and why.
 9. **Inline ignore comments are disabled** (`--disable-nosem`, `--ignore-gitleaks-allow`), so the
    allowlist is the visible place for accepted risk. Ignore files (`.gitleaksignore`,
    `.trivyignore`) are still honoured; protect them with CODEOWNERS.
-10. **Image CVEs without a fix are warnings** (`only_fixable: true`). The clean Debian slim image
+10. **Image CVEs without a fix are warnings** (`only_fixable: true`). A clean Debian slim image
     has many of them, including High ones. Blocking on them would block every build, with nothing
     the team can do. They stay visible and start to block when a fix is published.
 11. **Unrated ("UNKNOWN") Trivy findings count as Medium**: visible, not blocking.
@@ -37,6 +37,7 @@ Choices made while building the template, and why.
 13. **ZAP results are not uploaded to code scanning.** ZAP reports URLs, not source lines. They
     are in the job summary and the artifacts.
 14. **Trivy image alerts point to the Dockerfile** in SARIF, because that is the file to change.
+    This includes language packages such as pip, which Trivy reports with a path inside the image.
 
 ## Gate
 
@@ -50,7 +51,7 @@ Choices made while building the template, and why.
 
 19. **The fake secret is an AWS-style access key ID only.** gitleaks ignores keys ending in
     `EXAMPLE`, so those cannot be used. Without a secret access key, GitHub push protection
-    should not block the push (not verified, because nothing was pushed).
+    does not block the push (confirmed when the branch was pushed).
 20. **The old dependency is `python-multipart==0.0.6`**: it has High CVEs and still installs on
     Python 3.12, so the image and the app keep working for DAST.
 21. **The demo `quantity` field became a string** so that `eval` has something to evaluate.
@@ -66,14 +67,87 @@ that by itself: the CVEs of the old image are what fail the build.
     applications in one repository, use separate workflow files.
 24. **Ruff has no security rules here.** Security findings belong to the pipeline scanners, and
     `make lint` must also pass on the demo branch.
-25. **The license holder is "Secure Pipeline Template contributors".** Change it to your name if
+25. **The license holder is "PipeWarden contributors".** Change it to your name if
     you wish.
+
+## Second-repository test and release (2026-12-29)
+
+26. **The test app was a small FastAPI app in a separate public repository.** It was only for this
+    test and is not part of the project (see 36). The workflow was added by copying the README snippet. It ran on the first try. The gate policy
+    was not changed to get a pass.
+27. **The first report had two blocking findings**, both for a container running as root. The app
+    was fixed, then `report-only` was removed. The same pull request passed in blocking mode and
+    was merged.
+28. **Problems found and fixed here:** image alerts pointed to `./Dockerfile` when `app-path` is
+    `.`, so GitHub could not link them to a file. The README did not say where to get the commit
+    SHA, how to read a green `report-only` check, or when to turn blocking on.
+29. **"In 10 minutes" was removed from the README heading.** Measured: 5 minutes from an empty
+    workflow file to a pass in blocking mode, with two pipeline runs of about 2 minutes each. But
+    the app was tiny and an AI agent did the typing. The README now says to plan about 10 minutes to the
+    first report, an estimate for a person, and that fixing findings comes on top.
+30. **The planted flaw is SQL built from user input**, with fake data. The gate blocks it for that
+    reason only: one Semgrep finding and one ZAP finding.
+31. **The Upwork notes were removed from the repository.** They are not part of the template. Git
+    history was not rewritten: the old version has no secrets.
+32. **`main` is protected.** Changes need a pull request and a passing `security / Security gate`
+    from GitHub Actions. The rules apply to admins. Force-pushes and deletion are blocked. No
+    approvals are required, because there is one maintainer who cannot approve their own work. The
+    branch does not have to be up to date before a merge; the pipeline runs again on `main`.
+33. **Releases use a plain tag on a commit of `main`**, so `git ls-remote` prints the commit SHA to
+    pin. Users should pin the SHA, not the tag, because a tag can be moved.
+34. **All seven suggested topics were kept:** devsecops, github-actions, security, sast, sca,
+    container-security, ci-cd. Each one matches a stage or the purpose of the project.
+
+## Rename and web report (2026-12-29)
+
+35. **The project is now called PipeWarden** (before: Secure Pipeline Template). The old name
+    described a file layout. The new one says what it does: it guards the pipeline. Few other
+    repositories use the name.
+36. **The separate example app is no longer linked.** The planted problems in this repository show
+    the same thing, and one project is easier to understand than two.
+37. **GitHub does not redirect workflow calls after a repository is renamed.** A workflow that calls
+    the old name must be changed to the new one. Web and git links do redirect.
+38. **The gate writes a web page, `security-report.html`.** The job summary only exists inside
+    GitHub. A page can be opened offline, sent to a manager, and looks the same on GitHub, Azure and
+    a laptop. It has no scripts and loads nothing, and all report text is escaped, because it can
+    come from untrusted code.
+39. **The page groups findings by rule and shows at most 10 blocking rules per scanner.** The totals
+    are always complete, and the raw reports have every row.
+40. **The `demo/vulnerable` branch was not changed**, so the open demo pull request stays as it was.
+    It is scanned with the current scripts from `main`.
+
+41. **134 warnings on `main` and 134 blocking findings on the demo branch was a coincidence.** The raw
+    reports were counted without the gate and gave the same totals: 133 image rows and 1 Kubernetes
+    row on `main`, and 1 + 3 + 5 + 2 + 121 + 2 blocking rows on the demo branch.
+42. **One image CVE counts once.** The check in 41 showed that the 133 image rows were only 67 CVEs,
+    because Trivy writes one row per installed package. The gate now merges these rows and lists
+    every affected package. Rows with a different result, accepted risk or fixed version stay apart.
+    No threshold changed. The totals are now 68 warnings on `main` and 93 blocking findings on the
+    demo branch.
+43. **The base image stayed Debian in v1.1.0** (changed in 44). It was the newest `python:3.12-slim`, and none of its CVEs
+    had a fix. A trial with `python:3.12-alpine` and `apk upgrade` had no CVEs at all and the app
+    worked. But it changes the same Dockerfile lines as the demo branch, so the open demo pull
+    request would get a merge conflict and its checks would stop running.
+
+## Alpine base image (2026-12-29)
+
+44. **The app image now uses `python:3.12.16-alpine3.25`, pinned by digest.** It holds far fewer
+    packages than Debian slim, and `apk upgrade` installs fixes that are newer than the pinned image.
+    The demo branch was updated in the same step, so its pull request has no conflict.
+45. **"No reported vulnerabilities" is not "no vulnerabilities".** Alpine's security data mostly lists
+    issues that already have a fix. An issue that is known but not fixed yet can be missing from the
+    scan, while Debian's data would show it. So part of the drop from 67 to 0 comes from fewer
+    packages, and part from different data. The README says what the scanner reports, not more.
+46. **The sample app has a few behaviour tests** (`tests/test_app.py`), so a base image change can be
+    checked. They also pass on the demo branch: the planted problems must be found by the scanners.
 
 ## Not verified
 
-- The GitHub Actions workflows were checked with `actionlint` and `zizmor`, and the scripts they
-  call were run locally (also in a Linux container). They have **not** run on GitHub.
-- The SARIF upload to code scanning has not been tried.
+- On GitHub Actions (2026-12-29) `main` passed, the demo pull request failed at the gate, and the
+  SARIF results reached code scanning. The reusable workflow was called from one other public
+  repository, not from a private one and not on GitHub Enterprise Server.
+- The workflow has not been called from another repository since the rename. That test was done with
+  v1.0.0.
 - The signing job has not been run.
 - The Azure DevOps template was validated against the Azure Pipelines YAML schema with the
   template conditions expanded. It has **not** run on Azure DevOps.
