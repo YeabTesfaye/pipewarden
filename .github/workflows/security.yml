@@ -1,4 +1,4 @@
-# Reusable security pipeline. Call it from your repository:
+# PipeWarden: reusable security pipeline. Call it from your repository:
 #
 #   jobs:
 #     security:
@@ -6,7 +6,7 @@
 #         contents: read
 #         security-events: write
 #         actions: read
-#       uses: OWNER/secure-pipeline-template/.github/workflows/security.yml@COMMIT_SHA
+#       uses: OWNER/pipewarden/.github/workflows/security.yml@COMMIT_SHA
 #
 # Scanner jobs only report. The "gate" job applies policy/thresholds.yml and
 # policy/allowlist.yml and decides pass or fail.
@@ -89,10 +89,10 @@ jobs:
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
-          path: .secure-pipeline
+          path: .pipewarden
           persist-credentials: false
       - name: Move the pipeline scripts out of the scanned folder
-        run: mv .secure-pipeline "$RUNNER_TEMP/pipeline"
+        run: mv .pipewarden "$RUNNER_TEMP/pipeline"
       - name: Scan
         run: bash "$RUNNER_TEMP/pipeline/scripts/scan.sh" secrets
         env:
@@ -134,10 +134,10 @@ jobs:
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
-          path: .secure-pipeline
+          path: .pipewarden
           persist-credentials: false
       - name: Move the pipeline scripts out of the scanned folder
-        run: mv .secure-pipeline "$RUNNER_TEMP/pipeline"
+        run: mv .pipewarden "$RUNNER_TEMP/pipeline"
       - name: Scan
         run: bash "$RUNNER_TEMP/pipeline/scripts/scan.sh" sast
         env:
@@ -180,10 +180,10 @@ jobs:
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
-          path: .secure-pipeline
+          path: .pipewarden
           persist-credentials: false
       - name: Move the pipeline scripts out of the scanned folder
-        run: mv .secure-pipeline "$RUNNER_TEMP/pipeline"
+        run: mv .pipewarden "$RUNNER_TEMP/pipeline"
       - name: Scan
         run: bash "$RUNNER_TEMP/pipeline/scripts/scan.sh" sca
         env:
@@ -225,10 +225,10 @@ jobs:
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
-          path: .secure-pipeline
+          path: .pipewarden
           persist-credentials: false
       - name: Move the pipeline scripts out of the scanned folder
-        run: mv .secure-pipeline "$RUNNER_TEMP/pipeline"
+        run: mv .pipewarden "$RUNNER_TEMP/pipeline"
       - name: Scan
         run: bash "$RUNNER_TEMP/pipeline/scripts/scan.sh" iac
         env:
@@ -270,10 +270,10 @@ jobs:
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
-          path: .secure-pipeline
+          path: .pipewarden
           persist-credentials: false
       - name: Move the pipeline scripts out of the scanned folder
-        run: mv .secure-pipeline "$RUNNER_TEMP/pipeline"
+        run: mv .pipewarden "$RUNNER_TEMP/pipeline"
       - name: Scan
         run: bash "$RUNNER_TEMP/pipeline/scripts/scan.sh" container
         env:
@@ -330,10 +330,10 @@ jobs:
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
-          path: .secure-pipeline
+          path: .pipewarden
           persist-credentials: false
       - name: Move the pipeline scripts out of the scanned folder
-        run: mv .secure-pipeline "$RUNNER_TEMP/pipeline"
+        run: mv .pipewarden "$RUNNER_TEMP/pipeline"
       - name: Scan
         run: bash "$RUNNER_TEMP/pipeline/scripts/scan.sh" dast
         env:
@@ -373,10 +373,10 @@ jobs:
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
-          path: .secure-pipeline
+          path: .pipewarden
           persist-credentials: false
       - name: Move the pipeline scripts out of the scanned folder
-        run: mv .secure-pipeline "$RUNNER_TEMP/pipeline"
+        run: mv .pipewarden "$RUNNER_TEMP/pipeline"
       - name: Download all reports
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -403,6 +403,7 @@ jobs:
           name: gate-result
           path: |
             ${{ runner.temp }}/reports/summary.md
+            ${{ runner.temp }}/reports/security-report.html
             ${{ runner.temp }}/reports/gate-junit.xml
           if-no-files-found: ignore
       - name: Fail if a scanner job did not finish
