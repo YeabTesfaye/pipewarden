@@ -132,8 +132,12 @@ stage_container() {
   docker save "$image" -o "$(hostpath "$report_dir")/image.tar"
   trivy image --input /reports/image.tar --scanners vuln --severity CRITICAL,HIGH,MEDIUM \
     --format sarif --output /reports/trivy-image.sarif
-  # Point code scanning alerts at the Dockerfile, the file a developer can change.
-  sed -i.bak "s|\"/reports/image.tar\"|\"$app_path/Dockerfile\"|g" "$report_dir/trivy-image.sarif"
+  # Point code scanning alerts at the Dockerfile, the file a developer can change. Trivy
+  # reports the tar file or a path inside the image, and neither exists in the repository.
+  # The path must be written as "Dockerfile", not "./Dockerfile", or GitHub cannot link to it.
+  local dockerfile="${app_path%/}/Dockerfile"
+  dockerfile="${dockerfile#./}"
+  sed -i.bak -E "s|^( *\"uri\": )\"[^\"]*\"|\1\"$dockerfile\"|" "$report_dir/trivy-image.sarif"
   rm -f "${report_dir:?}/trivy-image.sarif.bak"
   trivy image --input /reports/image.tar --format cyclonedx --output /reports/sbom.cdx.json
   [ "${KEEP_IMAGE_TAR:-false}" = "true" ] || rm -f "${report_dir:?}/image.tar"
