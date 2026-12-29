@@ -50,7 +50,7 @@ Choices made while building the template, and why.
 
 19. **The fake secret is an AWS-style access key ID only.** gitleaks ignores keys ending in
     `EXAMPLE`, so those cannot be used. Without a secret access key, GitHub push protection
-    should not block the push (not verified, because nothing was pushed).
+    does not block the push (confirmed when the branch was pushed).
 20. **The old dependency is `python-multipart==0.0.6`**: it has High CVEs and still installs on
     Python 3.12, so the image and the app keep working for DAST.
 21. **The demo `quantity` field became a string** so that `eval` has something to evaluate.
@@ -71,9 +71,9 @@ that by itself: the CVEs of the old image are what fail the build.
 
 ## Not verified
 
-- The GitHub Actions workflows were checked with `actionlint` and `zizmor`, and the scripts they
-  call were run locally (also in a Linux container). They have **not** run on GitHub.
-- The SARIF upload to code scanning has not been tried.
+- On GitHub Actions (2026-12-29) `main` passed, the demo pull request failed at the gate, and the
+  SARIF results reached code scanning. The reusable workflow has not been called from a second
+  repository.
 - The signing job has not been run.
 - The Azure DevOps template was validated against the Azure Pipelines YAML schema with the
   template conditions expanded. It has **not** run on Azure DevOps.

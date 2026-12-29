@@ -60,35 +60,15 @@ shown, and start to block when a fix is published.
 
 ## Screenshots
 
-> Placeholders. Capture these after pushing, save them in `docs/screenshots/`, then remove the
-> HTML comment marks around the image lines.
+A [pull request with planted problems](https://github.com/YeabTesfaye/secure-pipeline-template/pull/3)
+on GitHub Actions. Every scanner finishes, then the security gate fails the run.
 
-First: push `main` and `demo/vulnerable`, open a pull request from `demo/vulnerable` to `main`,
-and wait for the checks to finish. Do not merge it.
-
-**1. Failing pull request checks** (`01-pr-checks.png`)
-Open the pull request, tab *Conversation*, scroll to the checks box, click *Show all checks*.
-Capture the box with the red `security / Security gate`.
-
-<!-- ![Failing pull request checks](docs/screenshots/01-pr-checks.png) -->
-
-**2. Job summary table** (`02-job-summary.png`)
-In the checks box click *Details* next to `security / Security gate`, then *Summary* at the top
-left of the run. Scroll to "Security gate: FAIL". Capture the scanner table and the first blocking
-findings.
-
-<!-- ![Job summary](docs/screenshots/02-job-summary.png) -->
-
-**3. GitHub Security tab** (`03-security-tab.png`)
-Open *Security* → *Code scanning*. In the search box use `is:open pr:1` (use your pull request
-number), because these findings are not on `main`. Capture the alert list.
-
-<!-- ![Code scanning alerts](docs/screenshots/03-security-tab.png) -->
+![Pipeline run with a failing security gate](docs/screenshots/01-pr-checks.png)
 
 ## Add it to your repo in 10 minutes
 
-**1. Create `.github/workflows/security.yml` in your repository.** Replace `YOUR-GITHUB-USER` and
-`COMMIT_SHA` (a full commit SHA of this template).
+**1. Create `.github/workflows/security.yml` in your repository.** Replace `COMMIT_SHA` with a full
+commit SHA of this template.
 
 ```yaml
 name: security
@@ -106,7 +86,7 @@ jobs:
       contents: read
       security-events: write # show findings in the Security tab
       actions: read
-    uses: YOUR-GITHUB-USER/secure-pipeline-template/.github/workflows/security.yml@COMMIT_SHA
+    uses: YeabTesfaye/secure-pipeline-template/.github/workflows/security.yml@COMMIT_SHA
     with:
       app-path: .             # folder with your Dockerfile
       image-name: my-app
@@ -207,8 +187,9 @@ Azure Pipelines schema.
 
 ## Status
 
-The scanners and the gate were run locally with Docker on both branches. The GitHub workflows
-were checked with `actionlint` and `zizmor`. See [what was not verified](docs/DECISIONS.md#not-verified).
+The scanners and the gate were run locally with Docker and on GitHub Actions: `main` passes and
+the demo pull request fails at the gate. Image signing and the Azure DevOps template have not been
+run. See [what was not verified](docs/DECISIONS.md#not-verified).
 
 ## More
 
