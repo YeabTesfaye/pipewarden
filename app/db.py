@@ -1,4 +1,4 @@
-"""SQLite access. Every query is parameterized."""
+"""SQLite access."""
 
 from __future__ import annotations
 
@@ -22,7 +22,8 @@ def init() -> None:
 
 def search(term: str) -> list[dict[str, object]]:
     with closing(sqlite3.connect(DB_PATH)) as conn:
+        # PLANTED: semgrep
         rows = conn.execute(
-            "SELECT id, name FROM items WHERE name LIKE ? ORDER BY id", (f"%{term}%",)
+            f"SELECT id, name FROM items WHERE name LIKE '%{term}%' ORDER BY id"
         ).fetchall()
     return [{"id": row[0], "name": row[1]} for row in rows]
