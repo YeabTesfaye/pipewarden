@@ -72,9 +72,9 @@ marked `PLANTED` in the code, and fails.
 Details: [vulnerable branch evidence](docs/evidence/vulnerable-branch.md) ·
 [main branch evidence](docs/evidence/main-branch.md)
 
-`main` passes with 68 warnings: 67 are CVEs in the newest Debian base image that have no fix yet, and
-one is a Trivy rule that does not trust `ghcr.io` by default. They stay visible, and a High or
-Critical one starts to block as soon as a fix is published ([full breakdown](docs/evidence/main-branch.md)).
+`main` passes with 1 warning: a Trivy rule does not trust `ghcr.io` by default. The scanner reports no
+known vulnerabilities in the app image. That does not mean it has none:
+[Alpine's data mostly lists issues that already have a fix](docs/DECISIONS.md#alpine-base-image-2026-12-29).
 
 **Live demo:** this [open pull request](https://github.com/YeabTesfaye/pipewarden/pull/3) adds the
 planted problems. Every scanner finishes, then the security gate fails the run.
