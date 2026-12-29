@@ -1,6 +1,6 @@
 # Evidence: `main`
 
-Scanned with `make scan` on 2026-12-26. Exit code of the gate: **0**.
+Scanned on 2026-12-29 with `scripts/scan-local.sh` (what `make scan` runs). Exit code of the gate: **0**.
 
 Scanner databases and rules change over time, so your numbers can differ.
 
@@ -8,7 +8,7 @@ Scanner databases and rules change over time, so your numbers can differ.
 
 ✅ Security gate: PASS
 
-**0** blocking · **137** warnings · **0** accepted · **0** errors · mode: `block`
+**0** blocking · **134** warnings · **0** accepted · **0** errors · mode: `block`
 
 | Scanner | Fail | Warn | Accepted | Ignored |
 |---|---:|---:|---:|---:|
@@ -16,8 +16,8 @@ Scanner databases and rules change over time, so your numbers can differ.
 | semgrep | 0 | 0 | 0 | 0 |
 | trivy-fs | 0 | 0 | 0 | 0 |
 | trivy-config | 0 | 1 | 0 | 0 |
-| trivy-image | 0 | 136 | 0 | 0 |
-| zap-baseline | 0 | 0 | 0 | 1 |
+| trivy-image | 0 | 133 | 0 | 0 |
+| zap-baseline | 0 | 0 | 0 | 3 |
 | zap-api | 0 | 0 | 0 | 93 |
 
 ## Warnings (they do not block)
@@ -26,7 +26,7 @@ Scanner databases and rules change over time, so your numbers can differ.
 |---|---|---:|
 | trivy-config | medium | 1 |
 | trivy-image | high | 53 |
-| trivy-image | medium | 83 |
+| trivy-image | medium | 80 |
 
 The `trivy-image` rows are CVEs in the Debian base image without a fixed version (`only_fixable: true`).
 

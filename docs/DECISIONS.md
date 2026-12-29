@@ -67,13 +67,13 @@ that by itself: the CVEs of the old image are what fail the build.
     applications in one repository, use separate workflow files.
 24. **Ruff has no security rules here.** Security findings belong to the pipeline scanners, and
     `make lint` must also pass on the demo branch.
-25. **The license holder is "Secure Pipeline Template contributors".** Change it to your name if
+25. **The license holder is "PipeWarden contributors".** Change it to your name if
     you wish.
 
 ## Second-repository test and release (2026-12-29)
 
-26. **The test app is [devsecops-example-app](https://github.com/YeabTesfaye/devsecops-example-app).**
-    The workflow was added by copying the README snippet. It ran on the first try. The gate policy
+26. **The test app was a small FastAPI app in a separate public repository.** It was only for this
+    test and is not part of the project (see 36). The workflow was added by copying the README snippet. It ran on the first try. The gate policy
     was not changed to get a pass.
 27. **The first report had two blocking findings**, both for a container running as root. The app
     was fixed, then `report-only` was removed. The same pull request passed in blocking mode and
@@ -86,7 +86,7 @@ that by itself: the CVEs of the old image are what fail the build.
     the app was tiny and an AI agent did the typing. The README now says to plan about 10 minutes to the
     first report, an estimate for a person, and that fixing findings comes on top.
 30. **The planted flaw is SQL built from user input**, with fake data. The gate blocks it for that
-    reason only: one Semgrep finding and one ZAP finding. The pull request stays open as proof.
+    reason only: one Semgrep finding and one ZAP finding.
 31. **The Upwork notes were removed from the repository.** They are not part of the template. Git
     history was not rewritten: the old version has no secrets.
 32. **`main` is protected.** Changes need a pull request and a passing `security / Security gate`
@@ -98,11 +98,31 @@ that by itself: the CVEs of the old image are what fail the build.
 34. **All seven suggested topics were kept:** devsecops, github-actions, security, sast, sca,
     container-security, ci-cd. Each one matches a stage or the purpose of the project.
 
+## Rename and web report (2026-12-29)
+
+35. **The project is now called PipeWarden** (before: Secure Pipeline Template). The old name
+    described a file layout. The new one says what it does: it guards the pipeline. Few other
+    repositories use the name.
+36. **The separate example app is no longer linked.** The planted problems in this repository show
+    the same thing, and one project is easier to understand than two.
+37. **GitHub does not redirect workflow calls after a repository is renamed.** A workflow that calls
+    the old name must be changed to the new one. Web and git links do redirect.
+38. **The gate writes a web page, `security-report.html`.** The job summary only exists inside
+    GitHub. A page can be opened offline, sent to a manager, and looks the same on GitHub, Azure and
+    a laptop. It has no scripts and loads nothing, and all report text is escaped, because it can
+    come from untrusted code.
+39. **The page groups findings by rule and shows at most 10 blocking rules per scanner.** The totals
+    are always complete, and the raw reports have every row.
+40. **The `demo/vulnerable` branch was not changed**, so the open demo pull request stays as it was.
+    It is scanned with the current scripts from `main`.
+
 ## Not verified
 
 - On GitHub Actions (2026-12-29) `main` passed, the demo pull request failed at the gate, and the
   SARIF results reached code scanning. The reusable workflow was called from one other public
   repository, not from a private one and not on GitHub Enterprise Server.
+- The workflow has not run on GitHub since the rename and the web report. It was checked with
+  `actionlint` and `zizmor`, and the scripts it calls were run locally.
 - The signing job has not been run.
 - The Azure DevOps template was validated against the Azure Pipelines YAML schema with the
   template conditions expanded. It has **not** run on Azure DevOps.

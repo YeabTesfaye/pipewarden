@@ -1,6 +1,6 @@
 # Evidence: `demo/vulnerable`
 
-Scanned with `make scan` on 2026-12-26. Exit code of the gate: **1**.
+Commit `46c0d92`, scanned on 2026-12-29 with `scripts/scan-local.sh` (what `make scan` runs). Exit code of the gate: **1**.
 
 Scanner databases and rules change over time, so your numbers can differ.
 
@@ -8,7 +8,7 @@ Scanner databases and rules change over time, so your numbers can differ.
 
 ❌ Security gate: FAIL
 
-**134** blocking · **435** warnings · **0** accepted · **0** errors · mode: `block`
+**134** blocking · **433** warnings · **0** accepted · **0** errors · mode: `block`
 
 | Scanner | Fail | Warn | Accepted | Ignored |
 |---|---:|---:|---:|---:|
@@ -16,7 +16,7 @@ Scanner databases and rules change over time, so your numbers can differ.
 | semgrep | 3 | 1 | 0 | 0 |
 | trivy-fs | 5 | 1 | 0 | 3 |
 | trivy-config | 2 | 2 | 0 | 5 |
-| trivy-image | 121 | 429 | 0 | 0 |
+| trivy-image | 121 | 427 | 0 | 0 |
 | zap-baseline | 0 | 0 | 0 | 3 |
 | zap-api | 2 | 2 | 0 | 106 |
 

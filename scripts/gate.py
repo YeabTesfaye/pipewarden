@@ -631,6 +631,9 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th { text-align: left; color: var(--muted); font-weight: 500; font-size: 13px; }
 th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 tr:last-child td { border-bottom: 0; }
+.findings { table-layout: fixed; min-width: 640px; }
+.findings th:first-child { width: 96px; }
+.findings th:last-child { width: 270px; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 td small { display: block; color: var(--muted); }
 td.where { font-family: ui-monospace, Consolas, monospace; font-size: 13px;
@@ -655,8 +658,8 @@ def _html(text: str, width: int = 200) -> str:
 def _html_findings(verdicts: Sequence[Verdict], limit: int) -> list[str]:
     groups = _grouped(verdicts)
     lines = [
-        '<div class="scroll"><table><thead><tr><th>Severity</th><th>Problem</th><th>Where</th>'
-        "</tr></thead><tbody>"
+        '<div class="scroll"><table class="findings"><thead><tr><th>Severity</th><th>Problem</th>'
+        "<th>Where</th></tr></thead><tbody>"
     ]
     for v, count in groups[:limit]:
         f = v.finding
@@ -711,7 +714,7 @@ def render_html(result: GateResult, subject: str = "", today: dt.date | None = N
     for value, label in (
         (result.count("fail"), "Blocking: stop the merge"),
         (result.count("warn"), "Warnings: shown, do not block"),
-        (len(accepted), "Accepted risks, each with an expiry date"),
+        (len(accepted), "Accepted risks, time-limited"),
         (len(result.errors), "Pipeline or policy errors"),
     ):
         out.append(f'<div class="card"><b>{value:,}</b><span>{label}</span></div>')
@@ -730,7 +733,7 @@ def render_html(result: GateResult, subject: str = "", today: dt.date | None = N
     for tool, failed, warned, ok, _ in _tool_counts(result):
         label, detail = TOOL_LABELS[tool]
         state = '<span class="bad">&#10005; Blocks</span>' if failed else (
-            '<span class="good">&#10003; Clear</span>')
+            '<span class="good">&#10003; Passes</span>')
         out.append(
             f"<tr><td>{label}<small>{detail}</small></td><td>{tool}</td><td>{state}</td>"
             f'<td class="num">{failed}</td><td class="num">{warned}</td>'

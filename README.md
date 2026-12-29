@@ -1,9 +1,13 @@
-# Secure Pipeline Template
+# PipeWarden
 
-**Add six security checks to your CI/CD with one workflow call, and block only the findings
-that matter.**
+**Six security checks and one clear decision on every pull request.**
 
-Free and open-source tools only. No accounts, API keys or tokens.
+PipeWarden is a reusable CI/CD security pipeline for GitHub Actions, with an Azure DevOps version.
+It finds leaked secrets, insecure code, vulnerable packages, risky Docker and Kubernetes settings,
+and flaws in the running app. It stops a merge only for findings that matter, so developers are not
+buried in noise.
+
+It uses free, open-source scanners. No accounts, API keys or tokens.
 
 ```mermaid
 flowchart LR
@@ -24,15 +28,28 @@ flowchart LR
     G -->|blocking findings| NO([Fail])
 ```
 
-What a team gets:
+## What you see
 
-- **One decision.** Scanners report, one gate decides. Any secret, or Critical or High, blocks.
-  Medium warns. Low is ignored.
-- **Accepted risk is temporary.** Every exception has a reason, an owner and an expiry date.
-- **No silent gaps.** If a scanner does not run, the build fails.
-- **Same result on a laptop.** `make scan` runs what CI runs.
-- **A hardened pipeline.** Pinned versions, read-only permissions, mapped to the
-  [OWASP CI/CD risks](docs/CICD_RISKS.md).
+Every run writes one report that a manager can read and a developer can act on. This is the real
+report for the demo branch, which is full of planted problems:
+
+![PipeWarden report: the change is blocked, with counts and the reason per scanner](docs/screenshots/report-fail.png)
+
+The clean `main` branch passes: [see that report](docs/screenshots/report-pass.png).
+
+## Why teams use it
+
+- **One decision, not six logs.** Scanners report, one gate decides. Any secret, or a Critical or
+  High finding, blocks. Medium warns. Low is ignored. You can change this in one file.
+- **Accepted risk is temporary.** Every exception has a reason, an owner and an expiry date. When it
+  expires, the build fails until someone reviews it.
+- **No silent gaps.** If a scanner does not run, the build fails. "Not checked" never looks like
+  "clean".
+- **Fast.** About 2 minutes on GitHub Actions for the small sample app, because the scans run in
+  parallel. Larger projects take longer.
+- **Same result on a laptop.** `make scan` runs what CI runs, with Docker only.
+- **The pipeline itself is hardened.** Pinned versions, read-only permissions, mapped to the
+  [OWASP Top 10 CI/CD risks](docs/CICD_RISKS.md).
 
 ## Proof: planted problems and what caught them
 
@@ -58,22 +75,10 @@ Details: [vulnerable branch evidence](docs/evidence/vulnerable-branch.md) ·
 `main` passes with warnings. Most are CVEs in the Debian base image that have no fix yet. They are
 shown, and start to block when a fix is published.
 
-### Proof from a second repository
+**Live demo:** this [open pull request](https://github.com/YeabTesfaye/pipewarden/pull/3) adds the
+planted problems. Every scanner finishes, then the security gate fails the run.
 
-[devsecops-example-app](https://github.com/YeabTesfaye/devsecops-example-app) is a separate tiny app
-that calls this workflow, set up by following the steps below.
-
-| Pull request | Gate result |
-|---|---|
-| [Add the security pipeline](https://github.com/YeabTesfaye/devsecops-example-app/pull/1) | Pass, merged. The first report found a container running as root, which was fixed. |
-| [Planted SQL injection](https://github.com/YeabTesfaye/devsecops-example-app/pull/2) | Fail, left open. Semgrep found it in the code and ZAP found it in the running app. |
-
-## Screenshots
-
-A [pull request with planted problems](https://github.com/YeabTesfaye/secure-pipeline-template/pull/3)
-on GitHub Actions. Every scanner finishes, then the security gate fails the run.
-
-![Pipeline run with a failing security gate](docs/screenshots/01-pr-checks.png)
+![GitHub Actions run with a failing security gate](docs/screenshots/01-pr-checks.png)
 
 ## Add it to your repo
 
@@ -82,11 +87,11 @@ your code.
 
 **1. Open a pull request that adds `.github/workflows/security.yml`.** Change the `with:` values to
 match your app, and replace `COMMIT_SHA` with the full commit SHA of the
-[latest release](https://github.com/YeabTesfaye/secure-pipeline-template/releases/latest). This
+[latest release](https://github.com/YeabTesfaye/pipewarden/releases/latest). This
 prints it:
 
 ```bash
-git ls-remote https://github.com/YeabTesfaye/secure-pipeline-template.git refs/tags/v1.0.0
+git ls-remote https://github.com/YeabTesfaye/pipewarden.git refs/tags/v1.1.0
 ```
 
 ```yaml
@@ -105,7 +110,7 @@ jobs:
       contents: read
       security-events: write # show findings in the Security tab
       actions: read
-    uses: YeabTesfaye/secure-pipeline-template/.github/workflows/security.yml@COMMIT_SHA # v1.0.0
+    uses: YeabTesfaye/pipewarden/.github/workflows/security.yml@COMMIT_SHA # v1.1.0
     with:
       app-path: .             # folder with your Dockerfile
       image-name: my-app
@@ -134,7 +139,8 @@ an OpenAPI document. If it cannot, remove `dast` from `stages`. If you have no D
 remove `container`.
 
 **2. Read the result.** The workflow runs on that same pull request. Open the run and select
-*Summary*: the table shows what would block. With `report-only: true` the check is green even when
+*Summary*: the table shows what would block. The same result as a web page is in the `gate-result`
+artifact (`security-report.html`). With `report-only: true` the check is green even when
 there are blocking findings, so read the table, not only the check. The most common first finding
 is a Dockerfile without a `USER` line, because the container then runs as root.
 
@@ -175,7 +181,7 @@ in the list after it has run once. The first part of the name is the job name in
 You need Docker and git. No scanner is installed on your machine.
 
 ```bash
-make scan     # all scanners and the gate, reports in reports/
+make scan     # all scanners and the gate, then open reports/security-report.html
 make test     # unit tests for the gate (needs Python 3.12 or newer)
 make lint     # ruff and mypy
 ```
@@ -216,10 +222,16 @@ Azure Pipelines schema.
 
 ## Status
 
-The scanners and the gate were run locally with Docker and on GitHub Actions: `main` passes and
-the demo pull request fails at the gate. The reusable workflow was also called from a
-[second repository](https://github.com/YeabTesfaye/devsecops-example-app). Image signing was never
-run. The Azure DevOps template was only checked against the schema, never run. See [what was not verified](docs/DECISIONS.md#not-verified).
+| Part | Tested how |
+|---|---|
+| Scanners, gate and report | Run locally with Docker on both branches |
+| GitHub Actions workflow | Run on GitHub: `main` passes, the demo pull request fails at the gate |
+| Use from another repository | Tested with a small separate app: one passing and one failing pull request |
+| Azure DevOps template | Checked against the schema only, never run |
+| Image signing | Never run |
+
+The GitHub tests were done before the project was renamed and the web report was added. See
+[what was not verified](docs/DECISIONS.md#not-verified).
 
 ## More
 
