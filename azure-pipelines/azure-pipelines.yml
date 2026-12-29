@@ -25,7 +25,7 @@ schedules:
 #   repositories:
 #     - repository: toolkit
 #       type: git
-#       name: YourProject/secure-pipeline-template
+#       name: YourProject/pipewarden
 #       ref: refs/tags/v1.0.0
 
 stages:
