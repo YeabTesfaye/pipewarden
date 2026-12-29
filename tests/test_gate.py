@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 import shutil
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -266,6 +267,35 @@ def test_bad_allowlist_fails(reports: Path, allowlist: str) -> None:
 
 def test_empty_allowlist_file_is_fine(reports: Path) -> None:
     assert run(reports, "").errors == []
+
+
+# --- unrated findings --------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", ["trivy-fs.sarif", "trivy-config.sarif", "trivy-image.sarif"])
+@pytest.mark.parametrize("fixed", ["", "1.1"])
+def test_unrated_trivy_findings_are_warnings(reports: Path, name: str, fixed: str) -> None:
+    rule = {"id": "CVE-NEW", "properties": {"tags": ["security", "UNKNOWN"],
+                                            "security-severity": "0.0"}}
+    text = f"Package: lib\nSeverity: UNKNOWN\nFixed Version: {fixed}\n"
+    run_data = {"tool": {"driver": {"rules": [rule]}},
+                "results": [{"ruleId": "CVE-NEW", "level": "note", "message": {"text": text}}]}
+    write(reports / name, json.dumps({"runs": [run_data]}))
+    assert results_by_rule(run(reports))["CVE-NEW"] == "warn"
+
+
+def test_no_trivy_scan_leaves_out_unrated_findings() -> None:
+    """A severity filter without UNKNOWN drops findings before the gate can see them."""
+    scan = (ROOT / "scripts" / "scan.sh").read_text(encoding="utf-8")
+    filters = re.findall(r"--severity[ =](\S+)", scan)
+    assert filters, "expected at least the image scan to set a filter"
+    assert all("UNKNOWN" in value.split(",") for value in filters)
+    # GitHub, Azure and local runs must all use scan.sh, not their own Trivy options.
+    for other in (".github/workflows/security.yml", "azure-pipelines/security-template.yml",
+                  "scripts/scan-local.sh"):
+        text = (ROOT / other).read_text(encoding="utf-8")
+        assert "--severity" not in text and "TRIVY_SEVERITY" not in text
+        assert "scan.sh" in text
 
 
 # --- repeated image rows -----------------------------------------------------
