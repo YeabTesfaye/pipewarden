@@ -1,6 +1,6 @@
 # Evidence: `demo/vulnerable`
 
-Source: [GitHub Actions run of 2026-12-29](https://github.com/YeabTesfaye/pipewarden/actions/runs/52511249527) of the demo pull request, commit `8db697c`. The report shows `831777c`, the test merge with `main` that GitHub scans. Exit code of the gate: **1**.
+Source: [GitHub Actions run of 2026-12-29](https://github.com/YeabTesfaye/pipewarden/actions/runs/52514869833) of the demo pull request, commit `8feb17f`. The report shows `2156ad0`, the test merge with `main` that GitHub scans. Exit code of the gate: **1**.
 
 Scanner databases and rules change over time, so your numbers can differ.
 
@@ -8,7 +8,7 @@ Scanner databases and rules change over time, so your numbers can differ.
 
 ❌ Security gate: FAIL
 
-**93** blocking · **235** warnings · **0** accepted · **0** errors · mode: `block`
+**93** blocking · **273** warnings · **0** accepted · **0** errors · mode: `block`
 
 | Scanner | Fail | Warn | Accepted | Ignored |
 |---|---:|---:|---:|---:|
@@ -16,7 +16,7 @@ Scanner databases and rules change over time, so your numbers can differ.
 | semgrep | 3 | 1 | 0 | 0 |
 | trivy-fs | 5 | 1 | 0 | 3 |
 | trivy-config | 2 | 2 | 0 | 5 |
-| trivy-image | 80 | 229 | 0 | 0 |
+| trivy-image | 80 | 267 | 0 | 0 |
 | zap-baseline | 0 | 0 | 0 | 3 |
 | zap-api | 2 | 2 | 0 | 106 |
 
@@ -75,6 +75,8 @@ One image CVE counts once, with every affected package listed: 239 repeated rows
 | fail | critical | trivy-image | CVE-2026-31789 | image (libssl3, openssl) | libssl3: openssl: OpenSSL: Heap buffer overflow on 32-bit systems from large X.509 certificate processing (fixed in 3... |
 | fail | critical | trivy-image | CVE-2026-13221 | image (perl-base) | perl-base: perl: Perl: Incorrect regular expression processing via large regular expressions (fixed in 5.36.0-7+deb12u4) |
 | fail | critical | trivy-image | CVE-2026-42496 | image (perl-base) | perl-base: perl-archive-tar: perl-archive-tar: Path traversal via crafted symlinks allows arbitrary file access (fixe... |
+
+Another 38 vulnerabilities of this image have no rating yet. They are part of the 267 warnings.
 
 ### Running app (ZAP API scan): XSS, SQL injection, missing headers
 
