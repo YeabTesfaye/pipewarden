@@ -65,10 +65,19 @@ on GitHub Actions. Every scanner finishes, then the security gate fails the run.
 
 ![Pipeline run with a failing security gate](docs/screenshots/01-pr-checks.png)
 
-## Add it to your repo in 10 minutes
+## Add it to your repo
 
-**1. Create `.github/workflows/security.yml` in your repository.** Replace `COMMIT_SHA` with a full
-commit SHA of this template.
+Plan about 10 minutes to the first report. Fixing what it finds comes after that and depends on
+your code.
+
+**1. Open a pull request that adds `.github/workflows/security.yml`.** Change the `with:` values to
+match your app, and replace `COMMIT_SHA` with the full commit SHA of the
+[latest release](https://github.com/YeabTesfaye/secure-pipeline-template/releases/latest). This
+prints it:
+
+```bash
+git ls-remote https://github.com/YeabTesfaye/secure-pipeline-template.git refs/tags/v1.0.0
+```
 
 ```yaml
 name: security
@@ -86,14 +95,14 @@ jobs:
       contents: read
       security-events: write # show findings in the Security tab
       actions: read
-    uses: YeabTesfaye/secure-pipeline-template/.github/workflows/security.yml@COMMIT_SHA
+    uses: YeabTesfaye/secure-pipeline-template/.github/workflows/security.yml@COMMIT_SHA # v1.0.0
     with:
       app-path: .             # folder with your Dockerfile
       image-name: my-app
       app-port: 8000
       health-path: /health
       openapi-path: /openapi.json
-      report-only: true       # start here, see docs/ADOPTION.md
+      report-only: true       # start here, remove it in step 3
 ```
 
 | Input | Default | Use |
@@ -114,7 +123,16 @@ For DAST your image must start on its own, without a database server or other se
 an OpenAPI document. If it cannot, remove `dast` from `stages`. If you have no Dockerfile, also
 remove `container`.
 
-**2. Tune what blocks** in `policy/thresholds.yml` (copy it from this repository):
+**2. Read the result.** The workflow runs on that same pull request. Open the run and select
+*Summary*: the table shows what would block. With `report-only: true` the check is green even when
+there are blocking findings, so read the table, not only the check. The most common first finding
+is a Dockerfile without a `USER` line, because the container then runs as root.
+
+**3. Start blocking.** Fix the blocking findings or accept them (step 5), then delete the
+`report-only: true` line. In a team, do this after a trial period: see the
+[adoption plan](docs/ADOPTION.md).
+
+**4. Optional: tune what blocks** in `policy/thresholds.yml` (copy it from this repository):
 
 ```yaml
 mode: block            # or report-only
@@ -126,7 +144,7 @@ scanners:
     fail_on: [critical, high, medium]   # stricter
 ```
 
-**3. Accept a risk for a limited time** in `policy/allowlist.yml`:
+**5. Optional: accept a risk for a limited time** in `policy/allowlist.yml`:
 
 ```yaml
 accepted_risks:
@@ -139,7 +157,8 @@ accepted_risks:
 
 After the expiry date the build fails until someone fixes the problem or reviews the risk again.
 
-**4. Make `security / Security gate` a required check** in branch protection.
+**6. Make `security / Security gate` a required check** in branch protection. GitHub offers the check
+in the list after it has run once. The first part of the name is the job name in your workflow file.
 
 ## Run it locally
 
