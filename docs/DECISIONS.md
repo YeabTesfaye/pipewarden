@@ -32,6 +32,8 @@ Choices made while building the template, and why.
     has many of them, including High ones. Blocking on them would block every build, with nothing
     the team can do. They stay visible and start to block when a fix is published.
 11. **Unrated ("UNKNOWN") Trivy findings count as Medium**: visible, not blocking.
+    Until v1.1.1 the image scan left them out, because its severity filter did not name them. A test
+    now checks that no Trivy scan drops them.
 12. **ZAP has no Critical level.** ZAP High blocks. Missing security headers are Medium or Low in
     ZAP, so they warn. On the demo branch ZAP fails the build because of XSS and SQL injection.
 13. **ZAP results are not uploaded to code scanning.** ZAP reports URLs, not source lines. They
@@ -113,17 +115,16 @@ that by itself: the CVEs of the old image are what fail the build.
     come from untrusted code.
 39. **The page groups findings by rule and shows at most 10 blocking rules per scanner.** The totals
     are always complete, and the raw reports have every row.
-40. **The `demo/vulnerable` branch was not changed**, so the open demo pull request stays as it was.
-    It is scanned with the current scripts from `main`.
-
+40. **The `demo/vulnerable` branch was not changed in v1.1.0** (changed in 44). It was
+    scanned with the current scripts from `main`.
 41. **134 warnings on `main` and 134 blocking findings on the demo branch was a coincidence.** The raw
     reports were counted without the gate and gave the same totals: 133 image rows and 1 Kubernetes
     row on `main`, and 1 + 3 + 5 + 2 + 121 + 2 blocking rows on the demo branch.
 42. **One image CVE counts once.** The check in 41 showed that the 133 image rows were only 67 CVEs,
     because Trivy writes one row per installed package. The gate now merges these rows and lists
     every affected package. Rows with a different result, accepted risk or fixed version stay apart.
-    No threshold changed. The totals are now 68 warnings on `main` and 93 blocking findings on the
-    demo branch.
+    No threshold changed. In v1.1.0 the totals were 68 warnings on `main` and 93 blocking
+    findings on the demo branch.
 43. **The base image stayed Debian in v1.1.0** (changed in 44). It was the newest `python:3.12-slim`, and none of its CVEs
     had a fix. A trial with `python:3.12-alpine` and `apk upgrade` had no CVEs at all and the app
     worked. But it changes the same Dockerfile lines as the demo branch, so the open demo pull
@@ -140,6 +141,10 @@ that by itself: the CVEs of the old image are what fail the build.
     packages, and part from different data. The README says what the scanner reports, not more.
 46. **The sample app has a few behaviour tests** (`tests/test_app.py`), so a base image change can be
     checked. They also pass on the demo branch: the planted problems must be found by the scanners.
+
+47. **The published counts and report images come from GitHub runs**, not from a laptop, and the README
+    names the runs and the date. Vulnerability data changes daily, so a later run can show other
+    numbers without any change in the code.
 
 ## Not verified
 

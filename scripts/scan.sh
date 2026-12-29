@@ -130,7 +130,8 @@ stage_container() {
   log "Container: trivy image and SBOM"
   # The image is scanned from a tar file, so the scanner never gets the Docker socket.
   docker save "$image" -o "$(hostpath "$report_dir")/image.tar"
-  trivy image --input /reports/image.tar --scanners vuln --severity CRITICAL,HIGH,MEDIUM \
+  # UNKNOWN means "not rated yet". The gate shows those as warnings, so they must be in the report.
+  trivy image --input /reports/image.tar --scanners vuln --severity UNKNOWN,MEDIUM,HIGH,CRITICAL \
     --format sarif --output /reports/trivy-image.sarif
   # Point code scanning alerts at the Dockerfile, the file a developer can change. Trivy
   # reports the tar file or a path inside the image, and neither exists in the repository.
