@@ -32,6 +32,8 @@ Choices made while building the template, and why.
     has many of them, including High ones. Blocking on them would block every build, with nothing
     the team can do. They stay visible and start to block when a fix is published.
 11. **Unrated ("UNKNOWN") Trivy findings count as Medium**: visible, not blocking.
+    Until v1.1.1 the image scan left them out, because its severity filter did not name them. A test
+    now checks that no Trivy scan drops them.
 12. **ZAP has no Critical level.** ZAP High blocks. Missing security headers are Medium or Low in
     ZAP, so they warn. On the demo branch ZAP fails the build because of XSS and SQL injection.
 13. **ZAP results are not uploaded to code scanning.** ZAP reports URLs, not source lines. They
