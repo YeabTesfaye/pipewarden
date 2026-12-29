@@ -58,6 +58,16 @@ Details: [vulnerable branch evidence](docs/evidence/vulnerable-branch.md) ·
 `main` passes with warnings. Most are CVEs in the Debian base image that have no fix yet. They are
 shown, and start to block when a fix is published.
 
+### Proof from a second repository
+
+[devsecops-example-app](https://github.com/YeabTesfaye/devsecops-example-app) is a separate tiny app
+that calls this workflow, set up by following the steps below.
+
+| Pull request | Gate result |
+|---|---|
+| [Add the security pipeline](https://github.com/YeabTesfaye/devsecops-example-app/pull/1) | Pass, merged. The first report found a container running as root, which was fixed. |
+| [Planted SQL injection](https://github.com/YeabTesfaye/devsecops-example-app/pull/2) | Fail, left open. Semgrep found it in the code and ZAP found it in the running app. |
+
 ## Screenshots
 
 A [pull request with planted problems](https://github.com/YeabTesfaye/secure-pipeline-template/pull/3)
@@ -207,8 +217,9 @@ Azure Pipelines schema.
 ## Status
 
 The scanners and the gate were run locally with Docker and on GitHub Actions: `main` passes and
-the demo pull request fails at the gate. Image signing and the Azure DevOps template have not been
-run. See [what was not verified](docs/DECISIONS.md#not-verified).
+the demo pull request fails at the gate. The reusable workflow was also called from a
+[second repository](https://github.com/YeabTesfaye/devsecops-example-app). Image signing was never
+run. The Azure DevOps template was only checked against the schema, never run. See [what was not verified](docs/DECISIONS.md#not-verified).
 
 ## More
 

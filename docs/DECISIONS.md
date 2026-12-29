@@ -37,6 +37,7 @@ Choices made while building the template, and why.
 13. **ZAP results are not uploaded to code scanning.** ZAP reports URLs, not source lines. They
     are in the job summary and the artifacts.
 14. **Trivy image alerts point to the Dockerfile** in SARIF, because that is the file to change.
+    This includes language packages such as pip, which Trivy reports with a path inside the image.
 
 ## Gate
 
@@ -69,11 +70,39 @@ that by itself: the CVEs of the old image are what fail the build.
 25. **The license holder is "Secure Pipeline Template contributors".** Change it to your name if
     you wish.
 
+## Second-repository test and release (2026-12-29)
+
+26. **The test app is [devsecops-example-app](https://github.com/YeabTesfaye/devsecops-example-app).**
+    The workflow was added by copying the README snippet. It ran on the first try. The gate policy
+    was not changed to get a pass.
+27. **The first report had two blocking findings**, both for a container running as root. The app
+    was fixed, then `report-only` was removed. The same pull request passed in blocking mode and
+    was merged.
+28. **Problems found and fixed here:** image alerts pointed to `./Dockerfile` when `app-path` is
+    `.`, so GitHub could not link them to a file. The README did not say where to get the commit
+    SHA, how to read a green `report-only` check, or when to turn blocking on.
+29. **"In 10 minutes" was removed from the README heading.** Measured: 5 minutes from an empty
+    workflow file to a pass in blocking mode, with two pipeline runs of about 2 minutes each. But
+    the app was tiny and an AI agent did the typing. The README now says to plan about 10 minutes to the
+    first report, an estimate for a person, and that fixing findings comes on top.
+30. **The planted flaw is SQL built from user input**, with fake data. The gate blocks it for that
+    reason only: one Semgrep finding and one ZAP finding. The pull request stays open as proof.
+31. **The Upwork notes were removed from the repository.** They are not part of the template. Git
+    history was not rewritten: the old version has no secrets.
+32. **`main` is protected.** Changes need a pull request and a passing `security / Security gate`
+    from GitHub Actions. The rules apply to admins. Force-pushes and deletion are blocked. No
+    approvals are required, because there is one maintainer who cannot approve their own work. The
+    branch does not have to be up to date before a merge; the pipeline runs again on `main`.
+33. **Releases use a plain tag on a commit of `main`**, so `git ls-remote` prints the commit SHA to
+    pin. Users should pin the SHA, not the tag, because a tag can be moved.
+34. **All seven suggested topics were kept:** devsecops, github-actions, security, sast, sca,
+    container-security, ci-cd. Each one matches a stage or the purpose of the project.
+
 ## Not verified
 
 - On GitHub Actions (2026-12-29) `main` passed, the demo pull request failed at the gate, and the
-  SARIF results reached code scanning. The reusable workflow has not been called from a second
-  repository.
+  SARIF results reached code scanning. The reusable workflow was called from one other public
+  repository, not from a private one and not on GitHub Enterprise Server.
 - The signing job has not been run.
 - The Azure DevOps template was validated against the Azure Pipelines YAML schema with the
   template conditions expanded. It has **not** run on Azure DevOps.
