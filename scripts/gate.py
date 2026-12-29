@@ -15,7 +15,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
@@ -125,6 +125,7 @@ class GateResult:
     verdicts: list[Verdict] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     reports: list[str] = field(default_factory=list)
+    merged_rows: int = 0  # repeated image rows, see merge_image_packages
 
     def count(self, result: str) -> int:
         return sum(1 for v in self.verdicts if v.result == result)
@@ -410,6 +411,33 @@ def judge(finding: Finding, policy: Policy, risks: Sequence[AcceptedRisk],
     return Verdict(finding, result)
 
 
+def merge_image_packages(verdicts: Sequence[Verdict]) -> list[Verdict]:
+    """Count one image CVE once, and list every package it affects.
+
+    Trivy writes one row per installed package, but Debian splits one source into many
+    packages. A single util-linux CVE gives nine rows that one upgrade fixes. Rows stay apart
+    when the result, the accepted risk or the fixed version differs, so a merge never hides work.
+    """
+    groups: dict[tuple[object, ...], list[Verdict]] = {}
+    for number, v in enumerate(verdicts):
+        f = v.finding
+        key: tuple[object, ...] = (number,)
+        if f.tool == "trivy-image" and f.package:
+            # The message without the package name holds the title and the fixed version.
+            title = f.message.removeprefix(f"{f.package}: ")
+            key = (f.rule_id, f.severity, title, v.result, v.accepted)
+        groups.setdefault(key, []).append(v)
+    merged = []
+    for members in groups.values():
+        first = members[0]
+        if len(members) > 1:
+            packages = sorted({str(m.finding.package) for m in members})
+            first = replace(first, finding=replace(
+                first.finding, location=f"image ({', '.join(packages)})"))
+        merged.append(first)
+    return merged
+
+
 def run_gate(reports_dir: Path, thresholds_file: Path, allowlist_file: Path | None,
              stages: Sequence[str], today: dt.date, mode: str | None = None) -> GateResult:
     result = GateResult(mode=mode or "block")
@@ -458,6 +486,10 @@ def run_gate(reports_dir: Path, thresholds_file: Path, allowlist_file: Path | No
     if not result.reports:
         result.errors.append(f"No reports found in {reports_dir}.")
 
+    rows = len(result.verdicts)
+    result.verdicts = merge_image_packages(result.verdicts)
+    result.merged_rows = rows - len(result.verdicts)
+
     order = {"fail": 0, "warn": 1, "accepted": 2, "ignore": 3}
     result.verdicts.sort(
         key=lambda v: (order[v.result], SEVERITIES.index(v.finding.severity),
@@ -495,6 +527,13 @@ def _headline(result: GateResult) -> str:
     return "PASS"
 
 
+def _merge_note(result: GateResult) -> str:
+    if not result.merged_rows:
+        return ""
+    return (f"One image CVE counts once, with every affected package listed: {result.merged_rows} "
+            "repeated rows were merged.")
+
+
 def _grouped(verdicts: Sequence[Verdict]) -> list[tuple[Verdict, int]]:
     """One row per rule: the same CVE often appears in several packages of one image."""
     groups: dict[tuple[str, str], list[Verdict]] = {}
@@ -522,6 +561,8 @@ def render_text(result: GateResult, max_warnings: int = 15) -> str:
             )
     if len(warnings) > max_warnings:
         lines.append(f"... {len(warnings) - max_warnings} more warning rules: see the reports.")
+    if result.merged_rows:
+        lines += ["", _merge_note(result)]
     if result.errors:
         lines.append("")
         lines += [f"ERROR: {e}" for e in result.errors]
@@ -550,7 +591,7 @@ def _finding_table(verdicts: Sequence[Verdict], limit: int = 100) -> list[str]:
         f = v.finding
         lines.append(
             f"| {f.severity} | {f.tool} | {_cell(f.rule_id.split('.')[-1], 60)} "
-            f"| {_cell(_where(f), 80)} | {_cell(f.message)} |"
+            f"| {_cell(_where(f), 400)} | {_cell(f.message)} |"
         )
     if len(verdicts) > limit:
         lines.append(f"\n{len(verdicts) - limit} more rows are in the report artifacts.")
@@ -569,6 +610,8 @@ def render_markdown(result: GateResult) -> str:
         lines += ["", "### Errors", ""] + [f"- {_cell(e, 400)}" for e in result.errors]
     lines += ["", "| Scanner | Fail | Warn | Accepted | Ignored |", "|---|---:|---:|---:|---:|"]
     lines += [f"| {t} | {f} | {w} | {a} | {i} |" for t, f, w, a, i in _tool_counts(result)]
+    if result.merged_rows:
+        lines += ["", _merge_note(result)]
     failed = [v for v in result.verdicts if v.result == "fail"]
     warned = [v for v in result.verdicts if v.result == "warn"]
     accepted = [v for v in result.verdicts if v.result == "accepted"]
@@ -585,7 +628,7 @@ def render_markdown(result: GateResult) -> str:
             assert risk is not None
             lines.append(
                 f"| {_cell(v.finding.rule_id.split('.')[-1], 60)} "
-                f"| {_cell(_where(v.finding), 80)} | {_cell(risk.owner)} | {risk.expires} "
+                f"| {_cell(_where(v.finding), 400)} | {_cell(risk.owner)} | {risk.expires} "
                 f"| {_cell(risk.reason, 200)} |"
             )
     return "\n".join(lines) + "\n"
@@ -667,7 +710,7 @@ def _html_findings(verdicts: Sequence[Verdict], limit: int) -> list[str]:
         lines.append(
             f'<tr><td><span class="chip {f.severity}">{f.severity.capitalize()}</span></td>'
             f"<td>{_html(f.message)}<small>{_html(f.rule_id.split('.')[-1], 80)}</small></td>"
-            f'<td class="where">{_html(_where(f), 120)}{more}</td></tr>'
+            f'<td class="where">{_html(_where(f), 400)}{more}</td></tr>'
         )
     lines.append("</tbody></table></div>")
     if len(groups) > limit:
@@ -739,7 +782,10 @@ def render_html(result: GateResult, subject: str = "", today: dt.date | None = N
             f'<td class="num">{failed}</td><td class="num">{warned}</td>'
             f'<td class="num">{ok}</td></tr>'
         )
-    out.append("</tbody></table></div></section>")
+    out.append("</tbody></table></div>")
+    if result.merged_rows:
+        out.append(f'<p class="more">{_merge_note(result)}</p>')
+    out.append("</section>")
 
     for result_name, heading, limit in (("fail", "Blocking findings", 10),
                                         ("warn", "Warnings", 5)):
