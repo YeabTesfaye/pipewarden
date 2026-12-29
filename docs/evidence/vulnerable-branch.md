@@ -1,6 +1,6 @@
 # Evidence: `demo/vulnerable`
 
-Commit `46c0d92`, scanned on 2026-12-29 with `scripts/scan-local.sh` (what `make scan` runs). Exit code of the gate: **1**.
+Source: [GitHub Actions run of 2026-12-29](https://github.com/YeabTesfaye/pipewarden/actions/runs/52511249527) of the demo pull request, commit `8db697c`. The report shows `831777c`, the test merge with `main` that GitHub scans. Exit code of the gate: **1**.
 
 Scanner databases and rules change over time, so your numbers can differ.
 
@@ -17,7 +17,7 @@ Scanner databases and rules change over time, so your numbers can differ.
 | trivy-fs | 5 | 1 | 0 | 3 |
 | trivy-config | 2 | 2 | 0 | 5 |
 | trivy-image | 80 | 229 | 0 | 0 |
-| zap-baseline | 0 | 0 | 0 | 2 |
+| zap-baseline | 0 | 0 | 0 | 3 |
 | zap-api | 2 | 2 | 0 | 106 |
 
 One image CVE counts once, with every affected package listed: 239 repeated rows were merged.

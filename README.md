@@ -76,6 +76,10 @@ Details: [vulnerable branch evidence](docs/evidence/vulnerable-branch.md) ·
 known vulnerabilities in the app image. That does not mean it has none:
 [Alpine's data mostly lists issues that already have a fix](docs/DECISIONS.md#alpine-base-image-2026-12-29).
 
+The counts on this page are from two GitHub runs of 2026-12-29: [`main`](https://github.com/YeabTesfaye/pipewarden/actions/runs/52511186800) with 0 blocking
+findings and 1 warning, and the [demo pull request](https://github.com/YeabTesfaye/pipewarden/actions/runs/52511249527) with 93 blocking findings and 235
+warnings. Later runs can differ, because new vulnerabilities are published every day.
+
 **Live demo:** this [open pull request](https://github.com/YeabTesfaye/pipewarden/pull/3) adds the
 planted problems. Every scanner finishes, then the security gate fails the run.
 
@@ -92,7 +96,7 @@ match your app, and replace `COMMIT_SHA` with the full commit SHA of the
 prints it:
 
 ```bash
-git ls-remote https://github.com/YeabTesfaye/pipewarden.git refs/tags/v1.1.0
+git ls-remote https://github.com/YeabTesfaye/pipewarden.git refs/tags/v1.1.1
 ```
 
 ```yaml
@@ -111,7 +115,7 @@ jobs:
       contents: read
       security-events: write # show findings in the Security tab
       actions: read
-    uses: YeabTesfaye/pipewarden/.github/workflows/security.yml@COMMIT_SHA # v1.1.0
+    uses: YeabTesfaye/pipewarden/.github/workflows/security.yml@COMMIT_SHA # v1.1.1
     with:
       app-path: .             # folder with your Dockerfile
       image-name: my-app
