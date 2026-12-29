@@ -113,17 +113,16 @@ that by itself: the CVEs of the old image are what fail the build.
     come from untrusted code.
 39. **The page groups findings by rule and shows at most 10 blocking rules per scanner.** The totals
     are always complete, and the raw reports have every row.
-40. **The `demo/vulnerable` branch was not changed**, so the open demo pull request stays as it was.
-    It is scanned with the current scripts from `main`.
-
+40. **The `demo/vulnerable` branch was not changed in v1.1.0** (changed in 44). It was
+    scanned with the current scripts from `main`.
 41. **134 warnings on `main` and 134 blocking findings on the demo branch was a coincidence.** The raw
     reports were counted without the gate and gave the same totals: 133 image rows and 1 Kubernetes
     row on `main`, and 1 + 3 + 5 + 2 + 121 + 2 blocking rows on the demo branch.
 42. **One image CVE counts once.** The check in 41 showed that the 133 image rows were only 67 CVEs,
     because Trivy writes one row per installed package. The gate now merges these rows and lists
     every affected package. Rows with a different result, accepted risk or fixed version stay apart.
-    No threshold changed. The totals are now 68 warnings on `main` and 93 blocking findings on the
-    demo branch.
+    No threshold changed. In v1.1.0 the totals were 68 warnings on `main` and 93 blocking
+    findings on the demo branch.
 43. **The base image stayed Debian in v1.1.0** (changed in 44). It was the newest `python:3.12-slim`, and none of its CVEs
     had a fix. A trial with `python:3.12-alpine` and `apk upgrade` had no CVEs at all and the app
     worked. But it changes the same Dockerfile lines as the demo branch, so the open demo pull
@@ -140,6 +139,10 @@ that by itself: the CVEs of the old image are what fail the build.
     packages, and part from different data. The README says what the scanner reports, not more.
 46. **The sample app has a few behaviour tests** (`tests/test_app.py`), so a base image change can be
     checked. They also pass on the demo branch: the planted problems must be found by the scanners.
+
+47. **The published counts and report images come from GitHub runs**, not from a laptop, and the README
+    names the runs and the date. Vulnerability data changes daily, so a later run can show other
+    numbers without any change in the code.
 
 ## Not verified
 
