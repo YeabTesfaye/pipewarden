@@ -72,8 +72,9 @@ marked `PLANTED` in the code, and fails.
 Details: [vulnerable branch evidence](docs/evidence/vulnerable-branch.md) ·
 [main branch evidence](docs/evidence/main-branch.md)
 
-`main` passes with warnings. Most are CVEs in the Debian base image that have no fix yet. They are
-shown, and start to block when a fix is published.
+`main` passes with 68 warnings: 67 are CVEs in the newest Debian base image that have no fix yet, and
+one is a Trivy rule that does not trust `ghcr.io` by default. They stay visible, and a High or
+Critical one starts to block as soon as a fix is published ([full breakdown](docs/evidence/main-branch.md)).
 
 **Live demo:** this [open pull request](https://github.com/YeabTesfaye/pipewarden/pull/3) adds the
 planted problems. Every scanner finishes, then the security gate fails the run.
@@ -230,7 +231,7 @@ Azure Pipelines schema.
 | Azure DevOps template | Checked against the schema only, never run |
 | Image signing | Never run |
 
-The GitHub tests were done before the project was renamed and the web report was added. See
+The test from another repository was done with v1.0.0, before the project was renamed. See
 [what was not verified](docs/DECISIONS.md#not-verified).
 
 ## More

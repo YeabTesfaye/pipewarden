@@ -8,7 +8,7 @@ Scanner databases and rules change over time, so your numbers can differ.
 
 ✅ Security gate: PASS
 
-**0** blocking · **134** warnings · **0** accepted · **0** errors · mode: `block`
+**0** blocking · **68** warnings · **0** accepted · **0** errors · mode: `block`
 
 | Scanner | Fail | Warn | Accepted | Ignored |
 |---|---:|---:|---:|---:|
@@ -16,19 +16,38 @@ Scanner databases and rules change over time, so your numbers can differ.
 | semgrep | 0 | 0 | 0 | 0 |
 | trivy-fs | 0 | 0 | 0 | 0 |
 | trivy-config | 0 | 1 | 0 | 0 |
-| trivy-image | 0 | 133 | 0 | 0 |
-| zap-baseline | 0 | 0 | 0 | 3 |
+| trivy-image | 0 | 67 | 0 | 0 |
+| zap-baseline | 0 | 0 | 0 | 2 |
 | zap-api | 0 | 0 | 0 | 93 |
 
-## Warnings (they do not block)
+One image CVE counts once, with every affected package listed: 66 repeated rows were merged.
 
-| Scanner | Severity | Count |
-|---|---|---:|
-| trivy-config | medium | 1 |
-| trivy-image | high | 53 |
-| trivy-image | medium | 80 |
+## Where the warnings come from
 
-The `trivy-image` rows are CVEs in the Debian base image without a fixed version (`only_fixable: true`).
+**67 are CVEs in Debian packages of the base image.** 16 are High and 51 are Medium. None
+has a fixed version yet, so there is nothing to install. The app and its Python packages have none.
+
+Trivy writes one row per installed package: 133 rows for these 67 CVEs. The gate counts each CVE
+once and lists every affected package.
+
+| Debian source package | CVEs | Rows in the Trivy report |
+|---|---:|---:|
+| sqlite3 | 28 | 28 |
+| perl | 11 | 11 |
+| gcc-14 | 6 | 18 |
+| util-linux | 5 | 45 |
+| glibc | 4 | 8 |
+| tar | 3 | 3 |
+| acl | 2 | 2 |
+| systemd | 2 | 4 |
+| ncurses | 1 | 4 |
+| pam | 1 | 4 |
+| openssl | 1 | 3 |
+| attr, bzip2, dpkg | 3 | 3 |
+| **Total** | **67** | **133** |
+
+**One is a Kubernetes rule.** Trivy trusts only the Amazon, Azure and Google registries by default, so
+it warns about the `ghcr.io` placeholder image in the sample manifest.
 
 ## Non-image warnings
 

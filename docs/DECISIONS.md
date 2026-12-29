@@ -116,13 +116,26 @@ that by itself: the CVEs of the old image are what fail the build.
 40. **The `demo/vulnerable` branch was not changed**, so the open demo pull request stays as it was.
     It is scanned with the current scripts from `main`.
 
+41. **134 warnings on `main` and 134 blocking findings on the demo branch was a coincidence.** The raw
+    reports were counted without the gate and gave the same totals: 133 image rows and 1 Kubernetes
+    row on `main`, and 1 + 3 + 5 + 2 + 121 + 2 blocking rows on the demo branch.
+42. **One image CVE counts once.** The check in 41 showed that the 133 image rows were only 67 CVEs,
+    because Trivy writes one row per installed package. The gate now merges these rows and lists
+    every affected package. Rows with a different result, accepted risk or fixed version stay apart.
+    No threshold changed. The totals are now 68 warnings on `main` and 93 blocking findings on the
+    demo branch.
+43. **The base image stays Debian for now.** It is the newest `python:3.12-slim`, and none of its CVEs
+    has a fix. A trial with `python:3.12-alpine` and `apk upgrade` had no CVEs at all and the app
+    worked. But it changes the same Dockerfile lines as the demo branch, so the open demo pull
+    request would get a merge conflict and its checks would stop running.
+
 ## Not verified
 
 - On GitHub Actions (2026-12-29) `main` passed, the demo pull request failed at the gate, and the
   SARIF results reached code scanning. The reusable workflow was called from one other public
   repository, not from a private one and not on GitHub Enterprise Server.
-- The workflow has not run on GitHub since the rename and the web report. It was checked with
-  `actionlint` and `zizmor`, and the scripts it calls were run locally.
+- The workflow has not been called from another repository since the rename. That test was done with
+  v1.0.0.
 - The signing job has not been run.
 - The Azure DevOps template was validated against the Azure Pipelines YAML schema with the
   template conditions expanded. It has **not** run on Azure DevOps.

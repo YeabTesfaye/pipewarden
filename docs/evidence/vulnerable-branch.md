@@ -8,7 +8,7 @@ Scanner databases and rules change over time, so your numbers can differ.
 
 ❌ Security gate: FAIL
 
-**134** blocking · **433** warnings · **0** accepted · **0** errors · mode: `block`
+**93** blocking · **235** warnings · **0** accepted · **0** errors · mode: `block`
 
 | Scanner | Fail | Warn | Accepted | Ignored |
 |---|---:|---:|---:|---:|
@@ -16,9 +16,11 @@ Scanner databases and rules change over time, so your numbers can differ.
 | semgrep | 3 | 1 | 0 | 0 |
 | trivy-fs | 5 | 1 | 0 | 3 |
 | trivy-config | 2 | 2 | 0 | 5 |
-| trivy-image | 121 | 427 | 0 | 0 |
-| zap-baseline | 0 | 0 | 0 | 3 |
+| trivy-image | 80 | 229 | 0 | 0 |
+| zap-baseline | 0 | 0 | 0 | 2 |
 | zap-api | 2 | 2 | 0 | 106 |
+
+One image CVE counts once, with every affected package listed: 239 repeated rows were merged.
 
 ## Report excerpts
 
@@ -69,10 +71,10 @@ Scanner databases and rules change over time, so your numbers can differ.
 | fail | critical | trivy-image | CVE-2024-45492 | image (libexpat1) | libexpat1: libexpat: integer overflow (fixed in 2.5.0-1+deb12u1) |
 | fail | critical | trivy-image | CVE-2026-33845 | image (libgnutls30) | libgnutls30: gnutls: GnuTLS: Denial of Service via DTLS zero-length fragment (fixed in 3.7.9-2+deb12u7) |
 | fail | critical | trivy-image | CVE-2026-42010 | image (libgnutls30) | libgnutls30: gnutls: gnutls: Authentication Bypass via NUL Character in Username (fixed in 3.7.9-2+deb12u7) |
-| fail | critical | trivy-image | CVE-2024-37371 | image (libgssapi-krb5-2) | libgssapi-krb5-2: krb5: GSS message token handling (fixed in 1.20.1-2+deb12u2) |
-| fail | critical | trivy-image | CVE-2024-37371 | image (libk5crypto3) | libk5crypto3: krb5: GSS message token handling (fixed in 1.20.1-2+deb12u2) |
-| fail | critical | trivy-image | CVE-2024-37371 | image (libkrb5-3) | libkrb5-3: krb5: GSS message token handling (fixed in 1.20.1-2+deb12u2) |
-| fail | critical | trivy-image | CVE-2024-37371 | image (libkrb5support0) | libkrb5support0: krb5: GSS message token handling (fixed in 1.20.1-2+deb12u2) |
+| fail | critical | trivy-image | CVE-2024-37371 | image (libgssapi-krb5-2, libk5crypto3, libkrb5-3, libkrb5support0) | libgssapi-krb5-2: krb5: GSS message token handling (fixed in 1.20.1-2+deb12u2) |
+| fail | critical | trivy-image | CVE-2026-31789 | image (libssl3, openssl) | libssl3: openssl: OpenSSL: Heap buffer overflow on 32-bit systems from large X.509 certificate processing (fixed in 3... |
+| fail | critical | trivy-image | CVE-2026-13221 | image (perl-base) | perl-base: perl: Perl: Incorrect regular expression processing via large regular expressions (fixed in 5.36.0-7+deb12u4) |
+| fail | critical | trivy-image | CVE-2026-42496 | image (perl-base) | perl-base: perl-archive-tar: perl-archive-tar: Path traversal via crafted symlinks allows arbitrary file access (fixe... |
 
 ### Running app (ZAP API scan): XSS, SQL injection, missing headers
 
