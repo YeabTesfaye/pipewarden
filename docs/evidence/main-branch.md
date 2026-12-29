@@ -1,6 +1,6 @@
 # Evidence: `main`
 
-Source: [GitHub Actions run of 2026-12-29](https://github.com/YeabTesfaye/pipewarden/actions/runs/52511186800), commit `77389fd`. Exit code of the gate: **0**.
+Source: [GitHub Actions run of 2026-12-29](https://github.com/YeabTesfaye/pipewarden/actions/runs/52514824306), commit `fd71c09`. Exit code of the gate: **0**.
 
 Scanner databases and rules change over time, so your numbers can differ.
 
@@ -17,7 +17,7 @@ Scanner databases and rules change over time, so your numbers can differ.
 | trivy-fs | 0 | 0 | 0 | 0 |
 | trivy-config | 0 | 1 | 0 | 0 |
 | trivy-image | 0 | 0 | 0 | 0 |
-| zap-baseline | 0 | 0 | 0 | 3 |
+| zap-baseline | 0 | 0 | 0 | 1 |
 | zap-api | 0 | 0 | 0 | 93 |
 
 ## The container image
