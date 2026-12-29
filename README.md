@@ -37,7 +37,7 @@ report for the demo branch, which is full of planted problems:
 
 The clean `main` branch passes: [see that report](docs/screenshots/report-pass.png).
 
-## Why teams use it
+## How it helps a team
 
 - **One decision, not six logs.** Scanners report, one gate decides. Any secret, or a Critical or
   High finding, blocks. Medium warns. Low is ignored. You can change this in one file.
